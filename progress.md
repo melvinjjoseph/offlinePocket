@@ -4,6 +4,33 @@ Tracks features built, bugs fixed, and decisions made across versions.
 
 ---
 
+## v3.3.0 — Secure floating mini-vault (system overlay)
+
+A draggable, screenshot-blocked overlay that floats a card's fields over other apps, so filling a card number into a third-party form no longer means bouncing back and forth between apps. Android-only (system overlays don't exist on iOS).
+
+### Mechanism — not PiP
+The PRD called it "PiP", but Android Picture-in-Picture can't host interactive buttons. This is a `SYSTEM_ALERT_WINDOW` ("draw over other apps") overlay via `flutter_overlay_window`, which hosts a **second Flutter engine** in a foreground service. That separate engine/isolate is exactly the isolation the PRD wanted: it shares no providers, state, or DB handle with the main app and only ever receives a one-time transient payload of already-decrypted values (`lib/overlay/mini_vault_overlay.dart`). It never touches SQLCipher.
+
+### New permissions (a deliberate posture change)
+The app's first sensitive permissions: `SYSTEM_ALERT_WINDOW` (runtime grant the user toggles in Settings) and a `specialUse` foreground service (`FOREGROUND_SERVICE_SPECIAL_USE`, required on Android 14+) with a persistent notification while floating. Gated behind an explaining dialog on first use.
+
+### Vendored + patched plugin
+`flutter_overlay_window` is from the Android-13 era and the app targets **SDK 36**, so it's vendored under `third_party/` and referenced via `dependency_overrides`. Three native patches (all commented `OfflinePocket patch`):
+- **FLAG_SECURE** added to the overlay window's `LayoutParams` — upstream has no hook (PRD §4). Blocks screenshots/recording of the floating card.
+- **`close`** handler on the overlay engine's own method channel, so the ✕ can tear the overlay down. Upstream's close lives only on the main engine.
+- **`setClipboard`** handler that writes via the system `ClipboardManager` from the service context.
+
+### Two hard-won findings
+- **The overlay engine has no Activity**, so Flutter's `Clipboard.setData` (which needs the Activity-attached PlatformPlugin) silently no-ops there. Copies from the overlay had to go native (`setClipboard` above). Writing from the foreground-service context lands fine on Android 16.
+- **The plugin's send/receive share one channel handler.** Subscribing to `overlayListener` on the *main* isolate overrode the plugin's native handler and silently broke `shareData` delivery to the overlay (it hung on "Loading…"). Fix: the main isolate never listens; the overlay closes itself via its own engine channel instead. Documented in `mini_vault_service.dart` so it doesn't regress.
+
+### Interaction & lifecycle
+- Trigger: a dedicated Float button in the card-detail app bar (cyan, alongside ★). Auto-copies the primary card number while still foreground (reliable), then floats the overlay and drops the app to the background via a `moveTaskToBack` platform channel.
+- Overlay: label + per-field rows. Sensitive fields (number, CVV) masked with a 👁️ that reveals for 10s then re-masks; every field has a 📋 that copies (sensitive copies auto-clear after the user's configured timeout). Draggable; FLAG_SECURE.
+- Dismissal: the ✕, returning to the app (resumed lifecycle closes it), or any vault lock — auto-lock timeout, manual LOCK NOW, or the biometric gate — all force-close it via a single `authStateProvider` listener (PRD §4).
+
+---
+
 ## v3.2.0 — Backup health, favorites & dashboard redesign
 
 ### Backup health nudge

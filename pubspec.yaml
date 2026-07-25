@@ -1,7 +1,7 @@
 name: offline_pocket
 description: "Offline-first, encrypted digital wallet for physical cards and IDs."
 publish_to: 'none'
-version: 3.2.0+4
+version: 3.3.0+5
 
 environment:
   sdk: ^3.12.2
@@ -50,6 +50,16 @@ dependencies:
   share_plus: ^12.0.2
   shared_preferences: ^2.3.3
   package_info_plus: ^8.1.0
+
+  # Secure floating mini-vault (system overlay).
+  # Vendored + patched locally (see dependency_overrides) to add FLAG_SECURE
+  # to the overlay window — upstream has no hook for it.
+  flutter_overlay_window: ^0.4.5
+
+# Use the vendored, FLAG_SECURE-patched copy of the overlay plugin.
+dependency_overrides:
+  flutter_overlay_window:
+    path: third_party/flutter_overlay_window
 
 dev_dependencies:
   flutter_test:

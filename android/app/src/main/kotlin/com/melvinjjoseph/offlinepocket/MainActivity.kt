@@ -13,6 +13,7 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val BACKUP_CHANNEL = "com.melvinjjoseph.offlinepocket/backup"
         private const val SECURITY_CHANNEL = "com.melvinjjoseph.offlinepocket/security"
+        private const val OVERLAY_CHANNEL = "com.melvinjjoseph.offlinepocket/overlay"
     }
 
     private var pendingBackupBytes: ByteArray? = null
@@ -46,6 +47,18 @@ class MainActivity : FlutterFragmentActivity() {
                 if (call.method == "consumePendingBackup") {
                     result.success(pendingBackupBytes)
                     pendingBackupBytes = null
+                } else {
+                    result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, OVERLAY_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "moveToBackground") {
+                    // Send the app to the background so the floating mini-vault
+                    // sits over whatever the user switches to next.
+                    moveTaskToBack(true)
+                    result.success(true)
                 } else {
                     result.notImplemented()
                 }

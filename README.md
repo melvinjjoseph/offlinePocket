@@ -34,6 +34,8 @@ A security-first, **offline-only** digital wallet for Android. Store cards and i
 
 **Guided tour** — A six-slide walkthrough of the security model on first launch, replayable any time from **Settings → How OfflinePocket Works**.
 
+**Floating mini-vault** — Float a card's fields in a draggable, screenshot-blocked window over other apps for one-tap copying without app-switching (Android). Runs in an isolated engine that never touches the database, auto-copies the card number on launch, and closes on return to the app or on any vault lock. Requires the "Display over other apps" permission, granted on first use.
+
 ### Supported categories
 
 Credit Card · Debit Card · Prepaid Card · Passport · Driving Licence · National ID · Generic ID
@@ -115,4 +117,5 @@ OfflinePocket collects nothing. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
 - [x] Encrypted backup & restore
 - [x] Activity log
 - [x] Favorites & backup-health tracking
+- [x] Floating mini-vault overlay (Android)
 - [ ] iOS support

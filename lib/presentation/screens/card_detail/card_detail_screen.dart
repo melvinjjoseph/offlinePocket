@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/services/clipboard_service.dart';
+import '../../../core/services/mini_vault_service.dart';
 import '../../../domain/entities/activity_event.dart';
 import '../../../domain/entities/card_entry.dart';
 import '../../../domain/entities/document_field.dart';
@@ -75,6 +76,12 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
           appBar: AppBar(
             title: const Text('Card Details'),
             actions: [
+              IconButton(
+                tooltip: 'Float Mini-Vault',
+                icon: Icon(Icons.picture_in_picture_alt_outlined,
+                    color: neon.accent),
+                onPressed: () => _launchMiniVault(context, ref, card),
+              ),
               IconButton(
                 tooltip: card.isFavorite
                     ? 'Remove from favorites'
@@ -218,6 +225,41 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
   }
 
   // ── Share (unchanged behaviour) ──────────────────────────────────────
+
+  Future<void> _launchMiniVault(
+      BuildContext context, WidgetRef ref, CardEntry card) async {
+    if (!await MiniVaultService.hasPermission()) {
+      if (!context.mounted) return;
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+          icon: const Icon(Icons.picture_in_picture_alt_outlined),
+          title: const Text('Enable floating mini-vault'),
+          content: const Text(
+            'To float your card over other apps, OfflinePocket needs the '
+            '"Display over other apps" permission. The floating window is '
+            'screenshot-blocked and closes when the vault locks.\n\n'
+            'You\'ll be taken to system settings to turn it on.',
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Not now')),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Open settings')),
+          ],
+        ),
+      );
+      if (proceed != true) return;
+      await MiniVaultService.requestPermission();
+      // The user grants in a separate screen; they re-tap when back.
+      return;
+    }
+    if (!context.mounted) return;
+    final seconds = ref.read(settingsProvider).clipboardClearSeconds;
+    await MiniVaultService.launch(context, card, clipboardSeconds: seconds);
+  }
 
   void _showShareSheet(BuildContext context, WidgetRef ref, CardEntry card, CategoryConfig? cat) {
     final hasImages = card.frontImagePath != null || card.backImagePath != null;

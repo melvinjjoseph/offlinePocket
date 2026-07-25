@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/services/clipboard_service.dart';
+import 'core/services/mini_vault_service.dart';
+import 'overlay/mini_vault_overlay.dart';
 import 'presentation/providers/app_providers.dart';
 import 'presentation/providers/auth_provider.dart';
 import 'presentation/providers/settings_provider.dart';
@@ -12,6 +14,14 @@ import 'presentation/providers/theme_provider.dart';
 import 'presentation/theme/app_theme.dart';
 
 const _backupChannel = MethodChannel('com.melvinjjoseph.offlinepocket/backup');
+
+/// Entry point for the floating mini-vault's separate Flutter engine.
+/// Defined here (a library that's always compiled) and annotated so AOT
+/// retains it — a copy in an unimported file gets tree-shaken away.
+@pragma('vm:entry-point')
+void overlayMain() {
+  runApp(const MiniVaultOverlayApp());
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -85,6 +95,8 @@ class _OfflinePocketAppState extends ConsumerState<OfflinePocketApp>
       _lockTimer?.cancel();
       _lockTimer = null;
       ClipboardService.onResumed();
+      // Returning to the app dismisses the floating mini-vault.
+      MiniVaultService.close();
       _checkPendingBackup();
     }
   }
@@ -93,6 +105,11 @@ class _OfflinePocketAppState extends ConsumerState<OfflinePocketApp>
   Widget build(BuildContext context) {
     ref.listen(settingsProvider, (_, next) {
       ClipboardService.configure(next.clipboardClearSeconds);
+    });
+    // Lifecycle sync (PRD §4): any lock — auto-lock timeout, manual LOCK NOW,
+    // or the biometric gate — force-closes the floating mini-vault.
+    ref.listen(authStateProvider, (_, next) {
+      if (next == false) MiniVaultService.close();
     });
     // Apply the initial value immediately (listen only fires on change).
     ClipboardService.configure(ref.read(settingsProvider).clipboardClearSeconds);

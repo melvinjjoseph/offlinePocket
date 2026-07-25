@@ -8,6 +8,13 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
 
+    <!-- Secure floating mini-vault overlay. SYSTEM_ALERT_WINDOW is a runtime
+         grant the user toggles in Settings; the foreground service keeps the
+         overlay alive and gives it clipboard-write priority while floating. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <application
         android:label="OfflinePocket"
         android:name="${applicationName}"
@@ -41,6 +48,18 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+        <!-- Overlay host service from flutter_overlay_window. Declared here
+             (the plugin ships only permissions) with the Android 14+ required
+             foregroundServiceType. -->
+        <service
+            android:name="flutter.overlay.window.flutter_overlay_window.OverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Secure floating card viewer shown over other apps at the user's request" />
+        </service>
     </application>
 
     <queries>
