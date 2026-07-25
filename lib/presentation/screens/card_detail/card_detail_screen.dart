@@ -14,6 +14,7 @@ import '../../../domain/entities/document_field.dart';
 import '../../providers/activity_providers.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/card_providers.dart';
+import '../../providers/recently_opened_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/encrypted_image.dart';
@@ -43,6 +44,16 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
   bool _revealAll = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Record the open so it can back the dashboard's recently-opened fallback.
+    // Deferred past the first frame — never mutate a provider during build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(recentlyOpenedProvider.notifier).markOpened(widget.cardId);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final cardsAsync = ref.watch(cardsNotifierProvider);
     final config = ref.watch(appConfigProvider).valueOrNull ?? AppConfig.fallback;
@@ -64,6 +75,17 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
           appBar: AppBar(
             title: const Text('Card Details'),
             actions: [
+              IconButton(
+                tooltip: card.isFavorite
+                    ? 'Remove from favorites'
+                    : 'Add to favorites',
+                icon: Icon(
+                  card.isFavorite ? Icons.star : Icons.star_border,
+                  color: card.isFavorite ? neon.accent : null,
+                ),
+                onPressed: () =>
+                    ref.read(cardsNotifierProvider.notifier).toggleFavorite(card.id),
+              ),
               if (hasSensitive)
                 IconButton(
                   tooltip: _revealAll ? 'Hide values' : 'Reveal values',

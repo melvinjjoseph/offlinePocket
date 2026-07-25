@@ -49,6 +49,32 @@ class $CardEntriesTableTable extends CardEntriesTable
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isFavoriteMeta = const VerificationMeta(
+    'isFavorite',
+  );
+  @override
+  late final GeneratedColumn<bool> isFavorite = GeneratedColumn<bool>(
+    'is_favorite',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_favorite" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _frontImagePathMeta = const VerificationMeta(
     'frontImagePath',
   );
@@ -77,6 +103,8 @@ class $CardEntriesTableTable extends CardEntriesTable
     category,
     label,
     createdAt,
+    updatedAt,
+    isFavorite,
     frontImagePath,
     backImagePath,
   ];
@@ -121,6 +149,18 @@ class $CardEntriesTableTable extends CardEntriesTable
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('is_favorite')) {
+      context.handle(
+        _isFavoriteMeta,
+        isFavorite.isAcceptableOrUnknown(data['is_favorite']!, _isFavoriteMeta),
+      );
+    }
     if (data.containsKey('front_image_path')) {
       context.handle(
         _frontImagePathMeta,
@@ -164,6 +204,14 @@ class $CardEntriesTableTable extends CardEntriesTable
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
       )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      ),
+      isFavorite: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_favorite'],
+      )!,
       frontImagePath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}front_image_path'],
@@ -186,6 +234,8 @@ class CardRow extends DataClass implements Insertable<CardRow> {
   final String category;
   final String label;
   final int createdAt;
+  final int? updatedAt;
+  final bool isFavorite;
   final String? frontImagePath;
   final String? backImagePath;
   const CardRow({
@@ -193,6 +243,8 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     required this.category,
     required this.label,
     required this.createdAt,
+    this.updatedAt,
+    required this.isFavorite,
     this.frontImagePath,
     this.backImagePath,
   });
@@ -203,6 +255,10 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     map['category'] = Variable<String>(category);
     map['label'] = Variable<String>(label);
     map['created_at'] = Variable<int>(createdAt);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<int>(updatedAt);
+    }
+    map['is_favorite'] = Variable<bool>(isFavorite);
     if (!nullToAbsent || frontImagePath != null) {
       map['front_image_path'] = Variable<String>(frontImagePath);
     }
@@ -218,6 +274,10 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       category: Value(category),
       label: Value(label),
       createdAt: Value(createdAt),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      isFavorite: Value(isFavorite),
       frontImagePath: frontImagePath == null && nullToAbsent
           ? const Value.absent()
           : Value(frontImagePath),
@@ -237,6 +297,8 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       category: serializer.fromJson<String>(json['category']),
       label: serializer.fromJson<String>(json['label']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int?>(json['updatedAt']),
+      isFavorite: serializer.fromJson<bool>(json['isFavorite']),
       frontImagePath: serializer.fromJson<String?>(json['frontImagePath']),
       backImagePath: serializer.fromJson<String?>(json['backImagePath']),
     );
@@ -249,6 +311,8 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       'category': serializer.toJson<String>(category),
       'label': serializer.toJson<String>(label),
       'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int?>(updatedAt),
+      'isFavorite': serializer.toJson<bool>(isFavorite),
       'frontImagePath': serializer.toJson<String?>(frontImagePath),
       'backImagePath': serializer.toJson<String?>(backImagePath),
     };
@@ -259,6 +323,8 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     String? category,
     String? label,
     int? createdAt,
+    Value<int?> updatedAt = const Value.absent(),
+    bool? isFavorite,
     Value<String?> frontImagePath = const Value.absent(),
     Value<String?> backImagePath = const Value.absent(),
   }) => CardRow(
@@ -266,6 +332,8 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     category: category ?? this.category,
     label: label ?? this.label,
     createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    isFavorite: isFavorite ?? this.isFavorite,
     frontImagePath: frontImagePath.present
         ? frontImagePath.value
         : this.frontImagePath,
@@ -279,6 +347,10 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       category: data.category.present ? data.category.value : this.category,
       label: data.label.present ? data.label.value : this.label,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      isFavorite: data.isFavorite.present
+          ? data.isFavorite.value
+          : this.isFavorite,
       frontImagePath: data.frontImagePath.present
           ? data.frontImagePath.value
           : this.frontImagePath,
@@ -295,6 +367,8 @@ class CardRow extends DataClass implements Insertable<CardRow> {
           ..write('category: $category, ')
           ..write('label: $label, ')
           ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('isFavorite: $isFavorite, ')
           ..write('frontImagePath: $frontImagePath, ')
           ..write('backImagePath: $backImagePath')
           ..write(')'))
@@ -307,6 +381,8 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     category,
     label,
     createdAt,
+    updatedAt,
+    isFavorite,
     frontImagePath,
     backImagePath,
   );
@@ -318,6 +394,8 @@ class CardRow extends DataClass implements Insertable<CardRow> {
           other.category == this.category &&
           other.label == this.label &&
           other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.isFavorite == this.isFavorite &&
           other.frontImagePath == this.frontImagePath &&
           other.backImagePath == this.backImagePath);
 }
@@ -327,6 +405,8 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
   final Value<String> category;
   final Value<String> label;
   final Value<int> createdAt;
+  final Value<int?> updatedAt;
+  final Value<bool> isFavorite;
   final Value<String?> frontImagePath;
   final Value<String?> backImagePath;
   final Value<int> rowid;
@@ -335,6 +415,8 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
     this.category = const Value.absent(),
     this.label = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.isFavorite = const Value.absent(),
     this.frontImagePath = const Value.absent(),
     this.backImagePath = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -344,6 +426,8 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
     required String category,
     required String label,
     required int createdAt,
+    this.updatedAt = const Value.absent(),
+    this.isFavorite = const Value.absent(),
     this.frontImagePath = const Value.absent(),
     this.backImagePath = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -356,6 +440,8 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
     Expression<String>? category,
     Expression<String>? label,
     Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<bool>? isFavorite,
     Expression<String>? frontImagePath,
     Expression<String>? backImagePath,
     Expression<int>? rowid,
@@ -365,6 +451,8 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
       if (category != null) 'category': category,
       if (label != null) 'label': label,
       if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (isFavorite != null) 'is_favorite': isFavorite,
       if (frontImagePath != null) 'front_image_path': frontImagePath,
       if (backImagePath != null) 'back_image_path': backImagePath,
       if (rowid != null) 'rowid': rowid,
@@ -376,6 +464,8 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
     Value<String>? category,
     Value<String>? label,
     Value<int>? createdAt,
+    Value<int?>? updatedAt,
+    Value<bool>? isFavorite,
     Value<String?>? frontImagePath,
     Value<String?>? backImagePath,
     Value<int>? rowid,
@@ -385,6 +475,8 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
       category: category ?? this.category,
       label: label ?? this.label,
       createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      isFavorite: isFavorite ?? this.isFavorite,
       frontImagePath: frontImagePath ?? this.frontImagePath,
       backImagePath: backImagePath ?? this.backImagePath,
       rowid: rowid ?? this.rowid,
@@ -406,6 +498,12 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (isFavorite.present) {
+      map['is_favorite'] = Variable<bool>(isFavorite.value);
+    }
     if (frontImagePath.present) {
       map['front_image_path'] = Variable<String>(frontImagePath.value);
     }
@@ -425,6 +523,8 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
           ..write('category: $category, ')
           ..write('label: $label, ')
           ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('isFavorite: $isFavorite, ')
           ..write('frontImagePath: $frontImagePath, ')
           ..write('backImagePath: $backImagePath, ')
           ..write('rowid: $rowid')
@@ -1355,6 +1455,8 @@ typedef $$CardEntriesTableTableCreateCompanionBuilder =
       required String category,
       required String label,
       required int createdAt,
+      Value<int?> updatedAt,
+      Value<bool> isFavorite,
       Value<String?> frontImagePath,
       Value<String?> backImagePath,
       Value<int> rowid,
@@ -1365,6 +1467,8 @@ typedef $$CardEntriesTableTableUpdateCompanionBuilder =
       Value<String> category,
       Value<String> label,
       Value<int> createdAt,
+      Value<int?> updatedAt,
+      Value<bool> isFavorite,
       Value<String?> frontImagePath,
       Value<String?> backImagePath,
       Value<int> rowid,
@@ -1396,6 +1500,16 @@ class $$CardEntriesTableTableFilterComposer
 
   ColumnFilters<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1439,6 +1553,16 @@ class $$CardEntriesTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get frontImagePath => $composableBuilder(
     column: $table.frontImagePath,
     builder: (column) => ColumnOrderings(column),
@@ -1470,6 +1594,14 @@ class $$CardEntriesTableTableAnnotationComposer
 
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get frontImagePath => $composableBuilder(
     column: $table.frontImagePath,
@@ -1519,6 +1651,8 @@ class $$CardEntriesTableTableTableManager
                 Value<String> category = const Value.absent(),
                 Value<String> label = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<bool> isFavorite = const Value.absent(),
                 Value<String?> frontImagePath = const Value.absent(),
                 Value<String?> backImagePath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -1527,6 +1661,8 @@ class $$CardEntriesTableTableTableManager
                 category: category,
                 label: label,
                 createdAt: createdAt,
+                updatedAt: updatedAt,
+                isFavorite: isFavorite,
                 frontImagePath: frontImagePath,
                 backImagePath: backImagePath,
                 rowid: rowid,
@@ -1537,6 +1673,8 @@ class $$CardEntriesTableTableTableManager
                 required String category,
                 required String label,
                 required int createdAt,
+                Value<int?> updatedAt = const Value.absent(),
+                Value<bool> isFavorite = const Value.absent(),
                 Value<String?> frontImagePath = const Value.absent(),
                 Value<String?> backImagePath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -1545,6 +1683,8 @@ class $$CardEntriesTableTableTableManager
                 category: category,
                 label: label,
                 createdAt: createdAt,
+                updatedAt: updatedAt,
+                isFavorite: isFavorite,
                 frontImagePath: frontImagePath,
                 backImagePath: backImagePath,
                 rowid: rowid,

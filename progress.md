@@ -4,6 +4,41 @@ Tracks features built, bugs fixed, and decisions made across versions.
 
 ---
 
+## v3.2.0 — Backup health, favorites & dashboard redesign
+
+### Backup health nudge
+The offline-only design has no cloud safety net: lose the phone with no exported `.opbackup` and the vault is gone. Nothing previously encouraged backups. Now a card is tracked as "changed since last backup" and surfaced discreetly.
+
+- New `updatedAt` column on `card_entries` (schema **v4→v5**, existing rows backfilled from `createdAt`). Every `save()`/`update()` stamps `updatedAt = now`.
+- `last_backup_at` is persisted in SharedPreferences (`backup_status_provider.dart`) and bumped **only on a successful export** — not on restore, since restore skips cards already on the device and bumping there could mask genuinely-unsaved local cards.
+- `CardEntry.needsBackup(lastBackupAt)` = edited after the last backup, or no backup ever taken.
+- UI (amber `#F5A623`, a caution hue distinct from the cyan accent and the error red): a corner dot on each flagged `VaultCardTile` and Recently-Added/Favorites card, a dashboard banner ("N cards changed since your last backup"), and a status line on the Settings backup card ("Up to date · last backup 3h ago" / "N cards changed…" / "No backup taken yet").
+
+### Favorites
+Cards can be pinned and shown first on the dashboard.
+
+- Stored **in the vault DB** (`is_favorite` column, schema **v5→v6**) and carried in the `.opbackup` payload, so favorites survive restore and device migration. Older backups without the field default to unpinned.
+- Star toggle in the card detail app bar. Uses a targeted `setFavorite` DAO write — no field re-encryption. Deliberately does **not** bump `updatedAt`: pinning/unpinning is a routine action and nagging a re-backup over it would be noise (it rides along the next real edit). Favorite state is still exported correctly regardless.
+
+### Recently-opened fallback
+When there are no favorites, the same dashboard row falls back to recently-opened cards, and its header switches between `FAVORITES` and `RECENTLY OPENED`.
+
+- `recently_opened_provider.dart`: SharedPreferences-backed list of card IDs, newest-first, capped at 12. Stores only opaque UUIDs, never card data, and is intentionally not in backups (recency is per-device).
+- Card detail records the open via a post-frame callback (never mutate a provider during build).
+
+### Dashboard redesign
+Rebuilt against `Design/revised_dashboard` to a categories-first layout.
+
+- **CATEGORIES** section with a `● SECURE` indicator: a wide Payments hero tile, then Identities + Travel side by side (`IntrinsicHeight` row for equal height). Each shows a count and "Updated Nx ago" (driven by `updatedAt`). Orphan categories still surface as an "Other" tile so nothing is hidden. Buckets gained a `shortLabel` (Payments/Identities/Travel).
+- **FAVORITES / RECENTLY OPENED** horizontal carousel with `VIEW ALL`.
+- Compact **"Secure Session Active · LOCK NOW"** bar replacing the old pulsing hero panel. `LOCK NOW` flips `authStateProvider` to locked and the router redirects to the biometric gate — a new manual-lock capability.
+- Header kept as search + theme toggle (the mockup's profile avatar was dropped — an offline app has no account).
+
+### Fix: prepaid cards mis-tagged as ID
+`_brandTag` matched substrings against the display label, and "PREPA**ID** CARD" contains "ID", so prepaid cards were tagged `ID` in the Recently-Added/Favorites carousel. Rekeyed off the authoritative category id via `VaultBucket.forCategory` — a closed switch over payment/government/travel/orphan, no substring guessing.
+
+---
+
 ## v3.1.0 — Onboarding rebuild
 
 ### Six-slide carousel

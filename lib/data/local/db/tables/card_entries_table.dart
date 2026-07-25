@@ -6,6 +6,10 @@ class CardEntriesTable extends Table {
   TextColumn get category => text()(); // CardCategory.name
   TextColumn get label => text()();
   IntColumn get createdAt => integer()();
+  // Nullable so the v4->v5 migration can add it; backfilled to createdAt and
+  // always written explicitly by the repository thereafter.
+  IntColumn get updatedAt => integer().nullable()();
+  BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
   TextColumn get frontImagePath => text().nullable()();
   TextColumn get backImagePath => text().nullable()();
 

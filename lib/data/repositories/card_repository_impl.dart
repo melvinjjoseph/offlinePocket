@@ -58,6 +58,10 @@ class CardRepositoryImpl implements CardRepository {
       category: card.category,
       label: card.label,
       createdAt: card.createdAt.millisecondsSinceEpoch,
+      // A card entering this device (new or restored) diverges from any
+      // existing backup as of now.
+      updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
+      isFavorite: Value(card.isFavorite),
       frontImagePath: Value(card.frontImagePath),
       backImagePath: Value(card.backImagePath),
     ));
@@ -88,6 +92,8 @@ class CardRepositoryImpl implements CardRepository {
       category: card.category,
       label: card.label,
       createdAt: card.createdAt.millisecondsSinceEpoch,
+      updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
+      isFavorite: Value(card.isFavorite),
       frontImagePath: Value(card.frontImagePath),
       backImagePath: Value(card.backImagePath),
     ));
@@ -113,6 +119,10 @@ class CardRepositoryImpl implements CardRepository {
 
   @override
   Future<void> delete(String id) => _db.cardsDao.deleteCard(id);
+
+  @override
+  Future<void> setFavorite(String id, bool value) =>
+      _db.cardsDao.setFavorite(id, value);
 
   @override
   Future<void> purgeAll() async {
@@ -156,6 +166,9 @@ class CardRepositoryImpl implements CardRepository {
       label: row.label,
       fields: fields,
       createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(
+          row.updatedAt ?? row.createdAt),
+      isFavorite: row.isFavorite,
       frontImagePath: row.frontImagePath,
       backImagePath: row.backImagePath,
     );

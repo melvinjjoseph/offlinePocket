@@ -51,6 +51,13 @@ class CardsNotifier extends AsyncNotifier<List<CardEntry>> {
     ref.invalidateSelf();
   }
 
+  Future<void> toggleFavorite(String id) async {
+    final repo = await ref.read(cardRepositoryProvider.future);
+    final current = state.valueOrNull?.where((c) => c.id == id).firstOrNull;
+    await repo.setFavorite(id, !(current?.isFavorite ?? false));
+    ref.invalidateSelf();
+  }
+
   /// Irreversible: removes all cards, scanned images, and the encryption key.
   Future<void> purgeAll() async {
     final repo = await ref.read(cardRepositoryProvider.future);

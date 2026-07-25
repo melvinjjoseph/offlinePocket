@@ -18,6 +18,10 @@ A security-first, **offline-only** digital wallet for Android. Store cards and i
 
 **Clipboard protection** — Copied sensitive values auto-clear after a configurable timeout, with a retry on app resume to defeat Android's background-write restrictions.
 
+**Favorites** — Pin the cards you reach for most; they lead the dashboard. When nothing is pinned, the row falls back to your recently-opened cards. Favorite state is stored in the vault and travels with your backups.
+
+**Backup health** — Because there is no cloud copy, the app tracks which cards have changed since your last backup and marks them discreetly (a dashboard nudge, a per-card dot, and a status line in Settings) so an export never silently falls behind.
+
 **Activity log** — A local audit trail of every action that moves data out of the app — shares and backup exports — plus unlocks, failed unlocks, and purges. Records references only, never values.
 
 **Encrypted backup & restore** — Export an `.opbackup` file protected by AES-256-GCM with a PBKDF2-SHA256 derived key (100k iterations). Share it anywhere; restore by simply opening the file. Cards already on the device are skipped.
@@ -110,4 +114,5 @@ OfflinePocket collects nothing. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
 - [x] Search
 - [x] Encrypted backup & restore
 - [x] Activity log
+- [x] Favorites & backup-health tracking
 - [ ] iOS support

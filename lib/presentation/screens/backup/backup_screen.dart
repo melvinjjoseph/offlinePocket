@@ -12,6 +12,7 @@ import '../../../domain/entities/activity_event.dart';
 import '../../../domain/entities/card_entry.dart';
 import '../../providers/activity_providers.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/backup_status_provider.dart';
 import '../../providers/card_providers.dart';
 
 // Top-level so compute() can send it to a background isolate.
@@ -116,6 +117,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         );
         // Backup export is an egress event — the vault left the device.
         if (result.status == ShareResultStatus.success) {
+          await ref.read(lastBackupAtProvider.notifier).record();
           await ref.read(activityLoggerProvider).log(
                 ActivityType.backupExported,
                 sensitive: true,
@@ -209,6 +211,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           label: card.label,
           fields: card.fields,
           createdAt: card.createdAt,
+          isFavorite: card.isFavorite,
           frontImagePath: frontPath,
           backImagePath: backPath,
         ));

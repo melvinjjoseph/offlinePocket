@@ -23,6 +23,15 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
   Future<void> upsertCard(CardEntriesTableCompanion card) =>
       into(cardEntriesTable).insertOnConflictUpdate(card);
 
+  /// Flips the favorite flag only — no field re-encryption, and deliberately
+  /// does NOT bump [updatedAt]. Favorite state is carried in the backup, so
+  /// this leaves the last backup technically stale, but pinning/unpinning is a
+  /// routine action and nagging a re-backup for it would be noise. It'll ride
+  /// along the next time any real edit refreshes the backup.
+  Future<void> setFavorite(String id, bool value) =>
+      (update(cardEntriesTable)..where((t) => t.id.equals(id)))
+          .write(CardEntriesTableCompanion(isFavorite: Value(value)));
+
   Future<void> upsertField(DocumentFieldsTableCompanion field) =>
       into(documentFieldsTable).insertOnConflictUpdate(field);
 

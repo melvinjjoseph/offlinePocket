@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../domain/entities/card_entry.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/backup_status_provider.dart';
 import '../../providers/card_providers.dart';
 import '../../widgets/vault_widgets.dart';
 import '../card_detail/card_detail_screen.dart';
@@ -59,6 +60,7 @@ class BucketListScreen extends ConsumerWidget {
             );
           }
 
+          final lastBackup = ref.watch(lastBackupAtProvider);
           return ListView(
             padding: const EdgeInsets.symmetric(vertical: 8),
             children: [
@@ -66,6 +68,7 @@ class BucketListScreen extends ConsumerWidget {
                 VaultCardTile(
                   card: card,
                   config: config,
+                  needsBackup: card.needsBackup(lastBackup),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => CardDetailScreen(cardId: card.id))),
                 ),

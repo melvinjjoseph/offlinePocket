@@ -3,10 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../domain/entities/card_entry.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/backup_status_provider.dart';
 import '../../providers/card_providers.dart';
+import '../../providers/recently_opened_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/vault_widgets.dart';
+import '../backup/backup_screen.dart';
 import '../card_detail/card_detail_screen.dart';
 import 'bucket_list_screen.dart';
 import 'vault_buckets.dart';
@@ -198,11 +202,17 @@ class _VaultDashboardState extends ConsumerState<VaultDashboard> {
     if (results.isEmpty) {
       return _emptyState(Icons.search_off, 'No results', 'Nothing matches "$_query"');
     }
+    final lastBackup = ref.watch(lastBackupAtProvider);
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
         for (final card in results)
-          VaultCardTile(card: card, config: config, onTap: () => _openDetail(card)),
+          VaultCardTile(
+            card: card,
+            config: config,
+            needsBackup: card.needsBackup(lastBackup),
+            onTap: () => _openDetail(card),
+          ),
       ],
     );
   }
@@ -214,66 +224,146 @@ class _VaultDashboardState extends ConsumerState<VaultDashboard> {
       return _emptyState(Icons.add_card_outlined, 'Your vault is empty',
           'Tap + to add your first card');
     }
-    final recent = [...cards]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    final recentTop = recent.take(6).toList();
+    final lastBackup = ref.watch(lastBackupAtProvider);
+    final status = ref.watch(backupStatusProvider);
+    final text = Theme.of(context).textTheme;
+
+    // Favorites, or — as a fallback — the cards opened most recently.
+    final favorites = cards.where((c) => c.isFavorite).toList();
+    final showingFavorites = favorites.isNotEmpty;
+    final feature = showingFavorites
+        ? favorites
+        : _byRecentlyOpened(cards, ref.watch(recentlyOpenedProvider));
+
+    final orphans =
+        cards.where((c) => VaultBucket.forCategory(c.category) == null).toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
       children: [
-        const _SecureVaultPanel(),
-        const SizedBox(height: 24),
-        // Recently Added
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('Recently Added', style: Theme.of(context).textTheme.headlineMedium),
-            TextButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const BucketListScreen(bucket: null))),
-              child: Text('VIEW ALL',
-                  style: Theme.of(context).textTheme.labelSmall
-                      ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 168,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            itemCount: recentTop.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 16),
-            itemBuilder: (_, i) => RecentCardVisual(
-              card: recentTop[i],
-              config: config,
-              onTap: () => _openDetail(recentTop[i]),
-            ),
+        if (!status.isUpToDate) ...[
+          _BackupNudge(
+            status: status,
+            onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const BackupScreen())),
           ),
-        ),
-        const SizedBox(height: 28),
-        Text('Vault Categories', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 20),
+        ],
+
+        // ---- Categories --------------------------------------------------
+        _sectionHeader('CATEGORIES',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration:
+                      BoxDecoration(color: context.neon.accent, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 6),
+                Text('SECURE',
+                    style: text.labelSmall?.copyWith(color: context.neon.accent)),
+              ],
+            )),
         const SizedBox(height: 12),
-        for (final bucket in VaultBucket.values)
-          _BucketRow(
-            bucket: bucket,
-            cards: cards.where(bucket.contains).toList(),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => BucketListScreen(bucket: bucket))),
+        _CategoryTile(
+          bucket: VaultBucket.payment,
+          cards: cards.where(VaultBucket.payment.contains).toList(),
+          large: true,
+          onTap: () => _openBucket(VaultBucket.payment),
+        ),
+        const SizedBox(height: 12),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _CategoryTile(
+                  bucket: VaultBucket.government,
+                  cards: cards.where(VaultBucket.government.contains).toList(),
+                  onTap: () => _openBucket(VaultBucket.government),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _CategoryTile(
+                  bucket: VaultBucket.travel,
+                  cards: cards.where(VaultBucket.travel.contains).toList(),
+                  onTap: () => _openBucket(VaultBucket.travel),
+                ),
+              ),
+            ],
           ),
-        // Orphans (unknown categories) surfaced so nothing is hidden.
-        if (cards.any((c) => VaultBucket.forCategory(c.category) == null))
-          _BucketRow(
+        ),
+        // Orphan categories still surface so nothing is ever hidden.
+        if (orphans.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _CategoryTile(
             bucket: null,
-            cards: cards
-                .where((c) => VaultBucket.forCategory(c.category) == null)
-                .toList(),
+            cards: orphans,
             onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const BucketListScreen(bucket: null, orphansOnly: true))),
+                builder: (_) =>
+                    const BucketListScreen(bucket: null, orphansOnly: true))),
           ),
+        ],
+
+        // ---- Favorites / Recently opened ---------------------------------
+        if (feature.isNotEmpty) ...[
+          const SizedBox(height: 28),
+          _sectionHeader(showingFavorites ? 'FAVORITES' : 'RECENTLY OPENED',
+              trailing: TextButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const BucketListScreen(bucket: null))),
+                style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                child: Text('VIEW ALL',
+                    style: text.labelSmall?.copyWith(color: context.neon.accent)),
+              )),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 168,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: feature.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 16),
+              itemBuilder: (_, i) => RecentCardVisual(
+                card: feature[i],
+                config: config,
+                needsBackup: feature[i].needsBackup(lastBackup),
+                onTap: () => _openDetail(feature[i]),
+              ),
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 24),
+        const _SessionBar(),
       ],
     );
   }
+
+  /// Resolve recently-opened IDs to live cards, preserving recency order and
+  /// dropping any that were since deleted.
+  List<CardEntry> _byRecentlyOpened(List<CardEntry> cards, List<String> ids) {
+    final byId = {for (final c in cards) c.id: c};
+    return [
+      for (final id in ids) ?byId[id],
+    ];
+  }
+
+  void _openBucket(VaultBucket bucket) => Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => BucketListScreen(bucket: bucket)));
+
+  Widget _sectionHeader(String title, {Widget? trailing}) => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.labelMedium),
+          ?trailing,
+        ],
+      );
 
   Widget _emptyState(IconData icon, String title, String subtitle) {
     final scheme = Theme.of(context).colorScheme;
@@ -292,159 +382,196 @@ class _VaultDashboardState extends ConsumerState<VaultDashboard> {
   }
 }
 
-/// The pulsing "Secure Vault — locked with biometrics" hero panel.
-class _SecureVaultPanel extends StatefulWidget {
-  const _SecureVaultPanel();
+/// Discreet dashboard banner shown when cards have changed since the last
+/// backup (or none has ever been taken). Taps through to the backup screen.
+class _BackupNudge extends StatelessWidget {
+  const _BackupNudge({required this.status, required this.onTap});
 
-  @override
-  State<_SecureVaultPanel> createState() => _SecureVaultPanelState();
-}
-
-class _SecureVaultPanelState extends State<_SecureVaultPanel>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 2))
-        ..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final neon = context.neon;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 32),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: neon.panelBorder),
-      ),
-      child: Column(
-        children: [
-          AnimatedBuilder(
-            animation: _c,
-            builder: (context, child) {
-              final t = 0.7 + 0.3 * _c.value;
-              return Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: neon.panelBorder),
-                  boxShadow: neon.glowShadow(strength: t),
-                ),
-                child: Transform.scale(scale: 0.96 + 0.04 * _c.value, child: child),
-              );
-            },
-            child: Icon(Icons.fingerprint, size: 44, color: neon.accentBright),
-          ),
-          const SizedBox(height: 16),
-          Text('Secure Vault', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: neon.accentBright,
-                  boxShadow: neon.glowShadow(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text('LOCKED WITH BIOMETRICS',
-                  style: Theme.of(context).textTheme.labelSmall
-                      ?.copyWith(color: neon.accentBright)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BucketRow extends StatelessWidget {
-  const _BucketRow({required this.bucket, required this.cards, required this.onTap});
-
-  /// Null bucket = "Other" (orphan categories).
-  final VaultBucket? bucket;
-  final List<CardEntry> cards;
+  final BackupStatus status;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final neon = context.neon;
-    final label = bucket?.label ?? 'Other';
-    final icon = bucket?.icon ?? Icons.help_outline;
-    final lastUpdated = cards.isEmpty
-        ? '—'
-        : relativeTime(cards
-            .map((c) => c.createdAt)
-            .reduce((a, b) => a.isAfter(b) ? a : b));
+    final text = Theme.of(context).textTheme;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: scheme.surfaceContainer,
+    final n = status.unsyncedCount;
+    final headline = !status.everBackedUp
+        ? 'Your vault has no backup yet'
+        : '$n card${n == 1 ? '' : 's'} changed since your last backup';
+    final sub = !status.everBackedUp
+        ? 'Export an encrypted copy so you can recover it'
+        : 'Update your backup to keep it current';
+
+    return Material(
+      color: backupWarnColor.withValues(alpha: 0.10),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: neon.panelBorder),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: scheme.surfaceContainerLowest,
-                    border: Border.all(color: neon.panelBorder),
-                  ),
-                  child: Icon(icon, size: 22, color: neon.accent),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: backupWarnColor.withValues(alpha: 0.45)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.backup_outlined, color: backupWarnColor, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(headline,
+                        style: text.titleSmall
+                            ?.copyWith(color: scheme.onSurface)),
+                    const SizedBox(height: 2),
+                    Text(sub, style: text.labelSmall),
+                  ],
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label,
-                          style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 2),
-                      Text('Last updated $lastUpdated',
-                          style: Theme.of(context).textTheme.labelSmall),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: scheme.secondaryContainer.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text('${cards.length}',
-                      style: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(color: scheme.onSecondaryContainer)),
-                ),
-                const SizedBox(width: 8),
-                Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant, size: 20),
+            ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Category tile from the revised dashboard: icon in a rounded square, a count
+/// pill, the short name, and a "Updated Nx ago" line. [large] renders the wide
+/// hero variant (used for Payments); otherwise it's a compact half-width tile.
+/// A null [bucket] is the orphan "Other" group.
+class _CategoryTile extends StatelessWidget {
+  const _CategoryTile({
+    required this.bucket,
+    required this.cards,
+    required this.onTap,
+    this.large = false,
+  });
+
+  final VaultBucket? bucket;
+  final List<CardEntry> cards;
+  final VoidCallback onTap;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final neon = context.neon;
+    final text = Theme.of(context).textTheme;
+
+    final name = bucket?.shortLabel ?? 'Other';
+    final icon = bucket?.icon ?? Icons.folder_outlined;
+    final updated = cards.isEmpty
+        ? '—'
+        : relativeTime(cards
+            .map((c) => c.updatedAt)
+            .reduce((a, b) => a.isAfter(b) ? a : b));
+
+    return Material(
+      color: scheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: EdgeInsets.all(large ? 20 : 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: neon.panelBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: large ? 52 : 46,
+                    height: large ? 52 : 46,
+                    decoration: BoxDecoration(
+                      color: neon.accent.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(12),
+                      border:
+                          Border.all(color: neon.accent.withValues(alpha: 0.35)),
+                    ),
+                    child: Icon(icon, color: neon.accent, size: large ? 26 : 22),
+                  ),
+                  const Spacer(),
+                  Text('${cards.length}',
+                      style: (large ? text.headlineSmall : text.titleMedium)
+                          ?.copyWith(color: scheme.onSurface)),
+                ],
+              ),
+              SizedBox(height: large ? 28 : 20),
+              Text(name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: (large ? text.headlineSmall : text.titleMedium)
+                      ?.copyWith(color: scheme.onSurface)),
+              const SizedBox(height: 2),
+              Text('Updated $updated', style: text.labelSmall),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact "Secure Session Active" status bar with a manual lock control,
+/// replacing the old pulsing hero panel.
+class _SessionBar extends ConsumerWidget {
+  const _SessionBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final neon = context.neon;
+    final text = Theme.of(context).textTheme;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: neon.panelBorder),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: neon.accentBright,
+              boxShadow: neon.glowShadow(),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text('Secure Session Active',
+                style: text.titleSmall?.copyWith(color: scheme.onSurface)),
+          ),
+          TextButton(
+            // Flip the auth gate to locked; the router redirects to /auth.
+            onPressed: () =>
+                ref.read(authStateProvider.notifier).state = false,
+            style: TextButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerHigh,
+              foregroundColor: scheme.onSurface,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
+            ),
+            child: Text('LOCK NOW',
+                style: text.labelSmall?.copyWith(color: scheme.onSurface)),
+          ),
+        ],
       ),
     );
   }

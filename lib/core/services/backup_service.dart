@@ -58,6 +58,7 @@ class BackupService {
           'category': c.category,
           'label': c.label,
           'created_at': c.createdAt.millisecondsSinceEpoch,
+          'is_favorite': c.isFavorite,
           'fields': c.fields
               .map((f) => {
                     'key': f.key,
@@ -115,6 +116,8 @@ class BackupService {
         category: m['category'] as String,
         label: m['label'] as String,
         createdAt: DateTime.fromMillisecondsSinceEpoch(m['created_at'] as int),
+        // Older backups predate favorites; default to unpinned.
+        isFavorite: (m['is_favorite'] as bool?) ?? false,
         fields: (m['fields'] as List<dynamic>).map((f) {
           final fm = f as Map<String, dynamic>;
           return DocumentField(

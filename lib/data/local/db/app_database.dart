@@ -16,7 +16,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -36,6 +36,21 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 4) {
             await migrator.createTable(activityEventsTable);
+          }
+          if (from < 5) {
+            await migrator.addColumn(
+                cardEntriesTable, cardEntriesTable.updatedAt);
+            // Existing cards have never been edited-since-creation as far as we
+            // can tell, so seed updatedAt from createdAt.
+            await customStatement(
+              'UPDATE card_entries SET updated_at = created_at '
+              'WHERE updated_at IS NULL',
+            );
+          }
+          if (from < 6) {
+            // Defaults to false via the column's withDefault().
+            await migrator.addColumn(
+                cardEntriesTable, cardEntriesTable.isFavorite);
           }
         },
       );

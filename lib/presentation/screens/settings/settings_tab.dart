@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../../domain/entities/activity_event.dart';
 import '../../providers/activity_providers.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/backup_status_provider.dart';
+import '../../widgets/vault_widgets.dart';
 import '../../providers/card_providers.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/theme_provider.dart';
@@ -151,6 +153,8 @@ class SettingsTab extends ConsumerWidget {
                 _ActionCard(
                   title: 'Backup & Restore',
                   icon: Icons.cloud_sync_outlined,
+                  subtitle: _backupSubtitle(ref),
+                  subtitleWarn: !ref.watch(backupStatusProvider).isUpToDate,
                   onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const BackupScreen())),
                 ),
@@ -172,6 +176,26 @@ class SettingsTab extends ConsumerWidget {
   static String _formatDuration(int seconds) {
     if (seconds >= 60 && seconds % 60 == 0) return '${seconds ~/ 60}m';
     return '${seconds}s';
+  }
+
+  /// One-line backup posture for the maintenance card.
+  static String _backupSubtitle(WidgetRef ref) {
+    final status = ref.watch(backupStatusProvider);
+    final last = ref.watch(lastBackupAtProvider);
+    if (!status.everBackedUp) return 'No backup taken yet';
+    if (!status.isUpToDate) {
+      final n = status.unsyncedCount;
+      return '$n card${n == 1 ? '' : 's'} changed since last backup';
+    }
+    return 'Up to date · last backup ${_ago(last!)}';
+  }
+
+  static String _ago(DateTime t) {
+    final d = DateTime.now().difference(t);
+    if (d.inMinutes < 1) return 'just now';
+    if (d.inMinutes < 60) return '${d.inMinutes}m ago';
+    if (d.inHours < 24) return '${d.inHours}h ago';
+    return '${d.inDays}d ago';
   }
 
   Future<void> _confirmPurge(BuildContext context, WidgetRef ref) async {
@@ -539,18 +563,28 @@ class _ActionCard extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.destructive = false,
+    this.subtitle,
+    this.subtitleWarn = false,
   });
 
   final String title;
   final IconData icon;
   final VoidCallback onTap;
   final bool destructive;
+  final String? subtitle;
+
+  /// Tints the subtitle amber and the icon, signalling an unsaved backup.
+  final bool subtitleWarn;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final neon = context.neon;
-    final accent = destructive ? scheme.error : neon.accent;
+    final accent = destructive
+        ? scheme.error
+        : subtitleWarn
+            ? backupWarnColor
+            : neon.accent;
     return Material(
       color: scheme.surfaceContainer,
       borderRadius: BorderRadius.circular(12),
@@ -564,15 +598,31 @@ class _ActionCard extends StatelessWidget {
             border: Border.all(
                 color: destructive
                     ? scheme.error.withValues(alpha: 0.5)
-                    : neon.panelBorder),
+                    : subtitleWarn
+                        ? backupWarnColor.withValues(alpha: 0.45)
+                        : neon.panelBorder),
           ),
           child: Row(
             children: [
               Expanded(
-                child: Text(title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: destructive ? scheme.error : null)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: destructive ? scheme.error : null)),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(subtitle!,
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: subtitleWarn
+                                  ? backupWarnColor
+                                  : scheme.onSurfaceVariant)),
+                    ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 12),
               Icon(icon, color: accent, size: 22),
             ],
           ),

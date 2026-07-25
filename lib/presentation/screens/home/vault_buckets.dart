@@ -6,23 +6,30 @@ import '../../../domain/entities/card_entry.dart';
 enum VaultBucket {
   payment(
     'Payment Cards',
+    'Payments',
     Icons.credit_card,
     {'creditCard', 'debitCard', 'prepaidCard'},
   ),
   government(
     'Government IDs',
+    'Identities',
     Icons.account_balance,
     {'nationalId', 'driverLicense', 'genericId'},
   ),
   travel(
     'Travel Documents',
+    'Travel',
     Icons.travel_explore,
     {'passport'},
   );
 
-  const VaultBucket(this.label, this.icon, this.categoryIds);
+  const VaultBucket(this.label, this.shortLabel, this.icon, this.categoryIds);
 
   final String label;
+
+  /// Compact one-word name used on the dashboard category tiles.
+  final String shortLabel;
+
   final IconData icon;
   final Set<String> categoryIds;
 

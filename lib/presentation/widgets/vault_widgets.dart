@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../core/config/app_config.dart';
 import '../../domain/entities/card_entry.dart';
+import '../screens/home/vault_buckets.dart';
 import '../theme/app_theme.dart';
+
+/// Caution amber for the "changed since last backup" marker. Deliberately a
+/// hue apart from the cyan accent (which signals good state) and softer than
+/// the error red (which signals failure) — this is a nudge, not an alarm.
+/// Reads acceptably on both the dark and light surface containers.
+const backupWarnColor = Color(0xFFF5A623);
 
 /// A masked one-line preview for a card, safe to show in lists (never reveals
 /// a full sensitive value — at most the last 4 digits).
@@ -21,21 +28,37 @@ String cardPreviewLine(CardEntry card) {
 }
 
 String _brandTag(CardEntry card, CategoryConfig? cat) {
-  final label = cat?.label.toUpperCase() ?? 'CARD';
-  if (label.contains('CREDIT') || label.contains('DEBIT')) return 'CARD';
-  if (label.contains('PASSPORT')) return 'TRAVEL';
-  if (label.contains('LICENSE') || label.contains('LICENCE')) return 'ID';
-  if (label.contains('ID')) return 'ID';
-  return label.length > 8 ? label.substring(0, 8) : label;
+  // Derive from the authoritative category id, not the display label —
+  // substring matching mis-tagged "Prepaid Card" as ID (it contains "ID").
+  switch (VaultBucket.forCategory(card.category)) {
+    case VaultBucket.payment:
+      return 'CARD';
+    case VaultBucket.government:
+      return 'ID';
+    case VaultBucket.travel:
+      return 'TRAVEL';
+    case null:
+      final label = cat?.label.toUpperCase() ?? 'CARD';
+      return label.length > 8 ? label.substring(0, 8) : label;
+  }
 }
 
 /// List row used in bucket / search / all-cards lists.
 class VaultCardTile extends StatelessWidget {
-  const VaultCardTile({super.key, required this.card, required this.config, this.onTap});
+  const VaultCardTile({
+    super.key,
+    required this.card,
+    required this.config,
+    this.onTap,
+    this.needsBackup = false,
+  });
 
   final CardEntry card;
   final AppConfig config;
   final VoidCallback? onTap;
+
+  /// When true, a discreet amber dot marks this card as unsaved to a backup.
+  final bool needsBackup;
 
   @override
   Widget build(BuildContext context) {
@@ -58,16 +81,27 @@ class VaultCardTile extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: scheme.surfaceContainerLowest,
-                    border: Border.all(color: neon.panelBorder),
-                  ),
-                  child: Icon(cat?.iconData ?? Icons.card_membership_outlined,
-                      size: 20, color: neon.accent),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.surfaceContainerLowest,
+                        border: Border.all(color: neon.panelBorder),
+                      ),
+                      child: Icon(cat?.iconData ?? Icons.card_membership_outlined,
+                          size: 20, color: neon.accent),
+                    ),
+                    if (needsBackup)
+                      Positioned(
+                        top: -1,
+                        right: -1,
+                        child: _BackupDot(ringColor: scheme.surfaceContainer),
+                      ),
+                  ],
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -100,12 +134,42 @@ class VaultCardTile extends StatelessWidget {
 }
 
 /// Horizontally-scrolling card visual used in the "Recently Added" carousel.
+/// Small amber dot with a surface-colored ring, used as a corner badge to mark
+/// a card as changed since the last backup.
+class _BackupDot extends StatelessWidget {
+  const _BackupDot({required this.ringColor});
+
+  final Color ringColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 12,
+      height: 12,
+      decoration: BoxDecoration(
+        color: backupWarnColor,
+        shape: BoxShape.circle,
+        border: Border.all(color: ringColor, width: 2),
+      ),
+    );
+  }
+}
+
 class RecentCardVisual extends StatelessWidget {
-  const RecentCardVisual({super.key, required this.card, required this.config, this.onTap});
+  const RecentCardVisual({
+    super.key,
+    required this.card,
+    required this.config,
+    this.onTap,
+    this.needsBackup = false,
+  });
 
   final CardEntry card;
   final AppConfig config;
   final VoidCallback? onTap;
+
+  /// When true, a discreet amber dot marks this card as unsaved to a backup.
+  final bool needsBackup;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +207,22 @@ class RecentCardVisual extends StatelessWidget {
                   children: [
                     Icon(cat?.iconData ?? Icons.credit_card,
                         color: neon.accentBright, size: 24),
-                    Text(_brandTag(card, cat), style: text.labelSmall),
+                    Row(
+                      children: [
+                        if (needsBackup) ...[
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: backupWarnColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(_brandTag(card, cat), style: text.labelSmall),
+                      ],
+                    ),
                   ],
                 ),
                 const Spacer(),
