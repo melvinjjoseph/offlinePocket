@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/services/clipboard_service.dart';
 import '../../../core/services/mini_vault_service.dart';
+import '../../../domain/card_fields.dart';
 import '../../../domain/entities/activity_event.dart';
 import '../../../domain/entities/card_entry.dart';
 import '../../../domain/entities/document_field.dart';
@@ -420,18 +421,20 @@ class _HeroCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     // Pick the "primary" number-like field.
+    // The PIN is never shown on the hero card.
+    final heroFields = card.fieldsExcludingPin;
     DocumentField? primary;
-    for (final f in card.fields) {
+    for (final f in heroFields) {
       final digits = f.value.replaceAll(RegExp(r'\D'), '');
       if (f.isSensitive && digits.length >= 4) {
         primary = f;
         break;
       }
     }
-    primary ??= card.fields.isNotEmpty ? card.fields.first : null;
+    primary ??= heroFields.isNotEmpty ? heroFields.first : null;
 
     final secondaries =
-        card.fields.where((f) => f != primary).take(2).toList();
+        heroFields.where((f) => f != primary).take(2).toList();
 
     return Container(
       padding: const EdgeInsets.all(20),

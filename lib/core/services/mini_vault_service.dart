@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 
+import '../../domain/card_fields.dart';
 import '../../domain/entities/card_entry.dart';
 import 'clipboard_service.dart';
 
@@ -45,19 +46,14 @@ class MiniVaultService {
     CardEntry card, {
     required int clipboardSeconds,
   }) async {
+    // The PIN never goes to the floating window.
     final fields = [
-      for (final f in card.fields)
+      for (final f in card.fieldsExcludingPin)
         {'k': f.key, 'v': f.value, 's': f.isSensitive},
     ];
 
-    // Auto-copy the primary number: the first sensitive field that looks like
-    // a long number, else the first sensitive field.
-    final primary = card.fields
-            .where((f) =>
-                f.isSensitive &&
-                f.value.replaceAll(RegExp(r'\D'), '').length >= 12)
-            .firstOrNull ??
-        card.fields.where((f) => f.isSensitive).firstOrNull;
+    // Auto-copy the primary number (same rule as Send in parts).
+    final primary = card.primaryNumberField;
     if (primary != null) {
       ClipboardService.copySensitive(
           primary.value.replaceAll(RegExp(r'[\s\-]'), ''));
@@ -70,7 +66,7 @@ class MiniVaultService {
     });
 
     final dpr = MediaQuery.of(context).devicePixelRatio;
-    final heightPx = ((72 + card.fields.length * 58 + 12) * dpr).round();
+    final heightPx = ((72 + fields.length * 58 + 12) * dpr).round();
 
     await FlutterOverlayWindow.showOverlay(
       height: heightPx,

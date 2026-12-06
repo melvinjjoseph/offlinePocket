@@ -57,3 +57,4 @@ firebase.json
 
 # Flutter plugins lockfile (machine-generated)
 .flutter-plugins
+.superpowers/

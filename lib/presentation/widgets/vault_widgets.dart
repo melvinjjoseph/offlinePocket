@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/config/app_config.dart';
+import '../../domain/card_fields.dart';
 import '../../domain/entities/card_entry.dart';
 import '../screens/home/vault_buckets.dart';
 import '../theme/app_theme.dart';
@@ -13,8 +14,10 @@ const backupWarnColor = Color(0xFFF5A623);
 /// A masked one-line preview for a card, safe to show in lists (never reveals
 /// a full sensitive value — at most the last 4 digits).
 String cardPreviewLine(CardEntry card) {
+  // The PIN never appears in previews — not even its last 4 digits.
+  final fields = card.fieldsExcludingPin;
   // Prefer a sensitive number-like field (card number, ID number).
-  for (final f in card.fields) {
+  for (final f in fields) {
     if (!f.isSensitive) continue;
     final digits = f.value.replaceAll(RegExp(r'\D'), '');
     if (digits.length >= 4) {
@@ -22,9 +25,9 @@ String cardPreviewLine(CardEntry card) {
     }
   }
   // Otherwise the first non-sensitive value, if any.
-  final plain = card.fields.where((f) => !f.isSensitive && f.value.isNotEmpty);
+  final plain = fields.where((f) => !f.isSensitive && f.value.isNotEmpty);
   if (plain.isNotEmpty) return plain.first.value;
-  return '${card.fields.length} field${card.fields.length == 1 ? '' : 's'}';
+  return '${fields.length} field${fields.length == 1 ? '' : 's'}';
 }
 
 String _brandTag(CardEntry card, CategoryConfig? cat) {
