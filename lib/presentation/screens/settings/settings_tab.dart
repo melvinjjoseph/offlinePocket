@@ -12,6 +12,8 @@ import '../../providers/settings_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../theme/app_theme.dart';
 import '../backup/backup_screen.dart';
+import '../../providers/bank_detect_provider.dart';
+import 'bank_detect_screen.dart';
 
 /// The "Settings" tab — security posture + vault maintenance, restyled to the
 /// cyber design. Values are read from [AppConfig]; no net-new features are
@@ -168,6 +170,16 @@ class SettingsTab extends ConsumerWidget {
                   onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const BackupScreen())),
                 ),
+                if (_showBankDetect(ref)) ...[
+                  const SizedBox(height: 12),
+                  _ActionCard(
+                    title: 'Detect banks for my existing cards',
+                    subtitle: 'Add bank logos to cards saved before this update',
+                    icon: Icons.account_balance_outlined,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const BankDetectScreen())),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 _ActionCard(
                   title: 'Purge All Data',
@@ -252,6 +264,16 @@ class SettingsTab extends ConsumerWidget {
             : 'Purge failed: $error'),
         duration: const Duration(seconds: 4),
       ));
+  }
+
+  /// The one-time bank detection is offered until the user completes it,
+  /// and only while some payment card still has no bank.
+  bool _showBankDetect(WidgetRef ref) {
+    if (ref.watch(bankDetectDoneProvider)) return false;
+    final registry = ref.watch(bankRegistryProvider).valueOrNull;
+    final cards = ref.watch(cardsNotifierProvider).valueOrNull;
+    if (registry == null || cards == null) return false;
+    return detectionCandidates(cards, registry).isNotEmpty;
   }
 
   /// Turning "Store card PINs" off when PINs exist asks whether to delete

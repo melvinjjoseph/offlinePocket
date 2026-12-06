@@ -8,6 +8,7 @@ import '../../data/repositories/card_repository_impl.dart';
 import '../../domain/card_fields.dart';
 import '../../domain/entities/card_entry.dart';
 import '../../domain/repositories/card_repository.dart';
+import 'bank_detect_provider.dart';
 
 final cryptoServiceProvider = Provider<CryptoService>((ref) => CryptoService());
 final keystoreServiceProvider = Provider<KeystoreService>((ref) => KeystoreService());
@@ -59,6 +60,12 @@ class CardsNotifier extends AsyncNotifier<List<CardEntry>> {
     ref.invalidateSelf();
   }
 
+  Future<void> setBankCode(String id, String? code) async {
+    final repo = await ref.read(cardRepositoryProvider.future);
+    await repo.setBankCode(id, code);
+    ref.invalidateSelf();
+  }
+
   /// Deletes the stored PIN from every card that has one. Returns how many
   /// cards were changed.
   Future<int> removeAllPins() async {
@@ -75,6 +82,8 @@ class CardsNotifier extends AsyncNotifier<List<CardEntry>> {
   Future<void> purgeAll() async {
     final repo = await ref.read(cardRepositoryProvider.future);
     await repo.purgeAll();
+    // A fresh vault should offer the one-time bank detection again.
+    await ref.read(bankDetectDoneProvider.notifier).reset();
     ref.invalidateSelf();
   }
 }
