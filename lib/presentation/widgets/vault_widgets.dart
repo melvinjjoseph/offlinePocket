@@ -3,6 +3,7 @@ import '../../core/config/app_config.dart';
 import '../../domain/card_fields.dart';
 import '../../domain/entities/card_entry.dart';
 import '../screens/home/vault_buckets.dart';
+import 'bank_logo.dart';
 import '../theme/app_theme.dart';
 
 /// Caution amber for the "changed since last backup" marker. Deliberately a
@@ -95,8 +96,17 @@ class VaultCardTile extends StatelessWidget {
                         color: scheme.surfaceContainerLowest,
                         border: Border.all(color: neon.panelBorder),
                       ),
-                      child: Icon(cat?.iconData ?? Icons.card_membership_outlined,
-                          size: 20, color: neon.accent),
+                      child: Center(
+                        child: BankLogo(
+                          bankCode: card.bankCode,
+                          size: 30,
+                          badge: true,
+                          fallback: Icon(
+                              cat?.iconData ?? Icons.card_membership_outlined,
+                              size: 20,
+                              color: neon.accent),
+                        ),
+                      ),
                     ),
                     if (needsBackup)
                       Positioned(
@@ -208,8 +218,13 @@ class RecentCardVisual extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Icon(cat?.iconData ?? Icons.credit_card,
-                        color: neon.accentBright, size: 24),
+                    BankLogo(
+                      bankCode: card.bankCode,
+                      size: 26,
+                      badge: true,
+                      fallback: Icon(cat?.iconData ?? Icons.credit_card,
+                          color: neon.accentBright, size: 24),
+                    ),
                     Row(
                       children: [
                         if (needsBackup) ...[

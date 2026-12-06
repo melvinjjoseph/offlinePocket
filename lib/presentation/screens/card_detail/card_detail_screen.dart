@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/services/pin_auth.dart';
+import '../../widgets/bank_logo.dart';
 import '../../../core/services/share_text.dart';
 import '../../providers/settings_provider.dart';
 import '../../../core/services/clipboard_service.dart';
@@ -262,7 +263,9 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
     }
     if (!context.mounted) return;
     final seconds = ref.read(settingsProvider).clipboardClearSeconds;
-    await MiniVaultService.launch(context, card, clipboardSeconds: seconds);
+    final bank = ref.read(bankRegistryProvider).valueOrNull?.byCode(card.bankCode);
+    await MiniVaultService.launch(context, card,
+        clipboardSeconds: seconds, bankLogoAsset: bank?.symbolAsset);
   }
 
   void _showShareSheet(BuildContext context, WidgetRef ref, CardEntry card, CategoryConfig? cat) {
@@ -529,8 +532,14 @@ class _HeroCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: text.labelMedium?.copyWith(color: neon.accent)),
               ),
-              Icon(Icons.contactless_outlined,
-                  color: Colors.white.withValues(alpha: 0.5), size: 22),
+              BankLogo(
+                bankCode: card.bankCode,
+                full: true,
+                size: 22,
+                badge: true,
+                fallback: Icon(Icons.contactless_outlined,
+                    color: Colors.white.withValues(alpha: 0.5), size: 22),
+              ),
             ],
           ),
           const SizedBox(height: 16),

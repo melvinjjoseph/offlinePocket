@@ -45,6 +45,7 @@ class MiniVaultService {
     BuildContext context,
     CardEntry card, {
     required int clipboardSeconds,
+    String? bankLogoAsset,
   }) async {
     // The PIN never goes to the floating window.
     final fields = [
@@ -62,6 +63,8 @@ class MiniVaultService {
     final payload = jsonEncode({
       'label': card.label,
       'clipboardSeconds': clipboardSeconds,
+      // Resolved by the app (the overlay engine has no bank registry).
+      'bankLogo': ?bankLogoAsset,
       'fields': fields,
     });
 

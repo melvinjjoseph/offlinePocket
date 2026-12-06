@@ -28,6 +28,19 @@ void main() {
     expect(find.byType(SvgPicture), findsNothing);
   });
 
+  testWidgets('unknown code shows the fallback', (tester) async {
+    await tester.pumpWidget(host(const BankLogo(bankCode: 'zzzz', fallback: Text('fb'))));
+    await tester.pump();
+    expect(find.text('fb'), findsOneWidget);
+  });
+
+  testWidgets('known code ignores the fallback', (tester) async {
+    await tester.pumpWidget(host(const BankLogo(bankCode: 'hdfc', fallback: Text('fb'))));
+    await tester.pump();
+    expect(find.text('fb'), findsNothing);
+    expect(find.byType(SvgPicture), findsOneWidget);
+  });
+
   testWidgets('known code renders an SVG', (tester) async {
     await tester.pumpWidget(host(const BankLogo(bankCode: 'hdfc')));
     await tester.pump();
