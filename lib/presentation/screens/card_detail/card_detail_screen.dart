@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/services/share_text.dart';
 import '../../../core/services/clipboard_service.dart';
 import '../../../core/services/mini_vault_service.dart';
 import '../../../domain/card_fields.dart';
@@ -308,6 +309,17 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
                 _confirmShareAsText(context, card, cat);
               },
             ),
+            if (buildNumberOnlyText(card) != null)
+              ListTile(
+                leading: const Icon(Icons.call_split),
+                title: const Text('Send in parts'),
+                subtitle: const Text(
+                    'Recommended — easy for the receiver to copy'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _sendInParts(context, card);
+                },
+              ),
             const SizedBox(height: 12),
           ],
         ),
@@ -352,12 +364,11 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
     }
   }
 
-  Future<void> _confirmShareAsText(BuildContext context, CardEntry card, CategoryConfig? cat) async {
-    final hasSensitive = card.fields.any((f) => f.isSensitive);
-    if (!hasSensitive) {
-      _shareAsText(card, cat);
-      return;
-    }
+  /// Shared warning before any text share of a card with sensitive fields.
+  /// Returns true when the user chooses to proceed.
+  Future<bool> _confirmSensitiveShare(BuildContext context, CardEntry card) async {
+    final hasSensitive = card.fieldsExcludingPin.any((f) => f.isSensitive);
+    if (!hasSensitive) return true;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -379,29 +390,83 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
         ],
       ),
     );
-    if (confirm == true) _shareAsText(card, cat);
+    return confirm == true;
+  }
+
+  Future<void> _confirmShareAsText(BuildContext context, CardEntry card, CategoryConfig? cat) async {
+    if (await _confirmSensitiveShare(context, card)) _shareAsText(card, cat);
   }
 
   Future<void> _shareAsText(CardEntry card, CategoryConfig? cat) async {
-    final buf = StringBuffer();
-    buf.writeln('${cat?.label ?? card.category} — ${card.label}');
-    buf.writeln('─' * 32);
-    for (final f in card.fields) {
-      buf.writeln('${f.key}: ${f.value}');
-    }
-    buf.writeln();
-    buf.write('Shared from OfflinePocket');
-    final result =
-        await SharePlus.instance.share(ShareParams(text: buf.toString()));
+    await _shareText(
+        card, buildFullShareText(card, cat?.label ?? card.category));
+  }
+
+  /// Shares [text] and logs a completed share. Returns the share status.
+  Future<ShareResultStatus> _shareText(CardEntry card, String text) async {
+    final result = await SharePlus.instance.share(ShareParams(text: text));
     // Only record a completed share — a dismissed sheet leaked nothing.
     if (result.status == ShareResultStatus.success) {
       await ref.read(activityLoggerProvider).log(
             ActivityType.sharedAsText,
             cardId: card.id,
-            sensitive: card.fields.any((f) => f.isSensitive),
+            sensitive: card.fieldsExcludingPin.any((f) => f.isSensitive),
             target: result.raw.isEmpty ? null : result.raw,
           );
     }
+    return result.status;
+  }
+
+  /// "Send in parts": the bare number as its own message, then (optionally)
+  /// the remaining details as a second message, so the receiver can
+  /// long-press-copy the number cleanly.
+  Future<void> _sendInParts(BuildContext context, CardEntry card) async {
+    final number = buildNumberOnlyText(card);
+    if (number == null) return;
+    if (!await _confirmSensitiveShare(context, card)) return;
+    if (!context.mounted) return;
+
+    final withDetails = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Send in parts'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Card number only'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Card number, then details'),
+          ),
+        ],
+      ),
+    );
+    if (withDetails == null) return;
+
+    final status = await _shareText(card, number);
+    if (!withDetails || status == ShareResultStatus.dismissed) return;
+    if (!context.mounted) return;
+
+    final sendRest = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Send the rest?'),
+        content: const Text(
+            'Send the name, expiry and other details as a second message.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Done'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Send details'),
+          ),
+        ],
+      ),
+    );
+    if (sendRest == true) await _shareText(card, buildDetailsText(card));
   }
 }
 
