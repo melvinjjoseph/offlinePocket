@@ -55,6 +55,7 @@ dependencies:
   # Vendored + patched locally (see dependency_overrides) to add FLAG_SECURE
   # to the overlay window — upstream has no hook for it.
   flutter_overlay_window: ^0.4.5
+  flutter_svg: ^2.5.1
 
 # Use the vendored, FLAG_SECURE-patched copy of the overlay plugin.
 dependency_overrides:
@@ -79,6 +80,95 @@ flutter:
   assets:
     - assets/config.json
     - assets/icon/logo.png
+    - assets/banks/
+    - assets/banks/abbl/
+    - assets/banks/abna/
+    - assets/banks/airp/
+    - assets/banks/amex/
+    - assets/banks/anzb/
+    - assets/banks/aubl/
+    - assets/banks/barb/
+    - assets/banks/barc/
+    - assets/banks/bbkm/
+    - assets/banks/bcey/
+    - assets/banks/bdbl/
+    - assets/banks/bkid/
+    - assets/banks/bnpa/
+    - assets/banks/bofa/
+    - assets/banks/botm/
+    - assets/banks/cbin/
+    - assets/banks/chas/
+    - assets/banks/citi/
+    - assets/banks/ciub/
+    - assets/banks/clbl/
+    - assets/banks/cnrb/
+    - assets/banks/crly/
+    - assets/banks/csbk/
+    - assets/banks/ctcb/
+    - assets/banks/dbss/
+    - assets/banks/dcbl/
+    - assets/banks/deut/
+    - assets/banks/dlxb/
+    - assets/banks/ebil/
+    - assets/banks/esfb/
+    - assets/banks/esmf/
+    - assets/banks/fdrl/
+    - assets/banks/fino/
+    - assets/banks/firn/
+    - assets/banks/hdfc/
+    - assets/banks/hsbc/
+    - assets/banks/hvbk/
+    - assets/banks/ibbk/
+    - assets/banks/ibkl/
+    - assets/banks/ibko/
+    - assets/banks/icbk/
+    - assets/banks/icic/
+    - assets/banks/idfb/
+    - assets/banks/idib/
+    - assets/banks/indb/
+    - assets/banks/ioba/
+    - assets/banks/ipos/
+    - assets/banks/jaka/
+    - assets/banks/jiop/
+    - assets/banks/jsfb/
+    - assets/banks/karb/
+    - assets/banks/kbkb/
+    - assets/banks/kkbk/
+    - assets/banks/koex/
+    - assets/banks/kvbl/
+    - assets/banks/mahb/
+    - assets/banks/mhcb/
+    - assets/banks/mshq/
+    - assets/banks/nbad/
+    - assets/banks/nesf/
+    - assets/banks/nosc/
+    - assets/banks/ntbl/
+    - assets/banks/psib/
+    - assets/banks/punb/
+    - assets/banks/pytm/
+    - assets/banks/qnba/
+    - assets/banks/rabo/
+    - assets/banks/ratn/
+    - assets/banks/sabr/
+    - assets/banks/sbin/
+    - assets/banks/sbld/
+    - assets/banks/scbl/
+    - assets/banks/shbk/
+    - assets/banks/sibl/
+    - assets/banks/smbc/
+    - assets/banks/smcb/
+    - assets/banks/soge/
+    - assets/banks/stcb/
+    - assets/banks/sury/
+    - assets/banks/tmbl/
+    - assets/banks/ubin/
+    - assets/banks/ucba/
+    - assets/banks/ujvn/
+    - assets/banks/unba/
+    - assets/banks/uovb/
+    - assets/banks/utib/
+    - assets/banks/utks/
+    - assets/banks/yesb/
 
   fonts:
     - family: Geist
