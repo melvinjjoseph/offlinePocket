@@ -16,7 +16,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -51,6 +51,12 @@ class AppDatabase extends _$AppDatabase {
             // Defaults to false via the column's withDefault().
             await migrator.addColumn(
                 cardEntriesTable, cardEntriesTable.isFavorite);
+          }
+          if (from < 7) {
+            // Nullable, no backfill — existing cards get a bank on next edit
+            // or via the one-time "Detect banks" action.
+            await migrator.addColumn(
+                cardEntriesTable, cardEntriesTable.bankCode);
           }
         },
       );

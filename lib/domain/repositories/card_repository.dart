@@ -12,6 +12,10 @@ abstract interface class CardRepository {
   /// routine action, intentionally kept out of the backup nudge).
   Future<void> setFavorite(String id, bool value);
 
+  /// Sets or clears the card's issuing bank. Metadata-only write, like
+  /// [setFavorite]; it does not re-encrypt fields.
+  Future<void> setBankCode(String id, String? code);
+
   /// Irreversibly removes every card, all scanned image files, and the
   /// device encryption key. Does not touch exported backup files.
   Future<void> purgeAll();

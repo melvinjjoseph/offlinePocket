@@ -16,6 +16,10 @@ class CardEntry {
   /// Whether the user has pinned this card to the dashboard's Favorites row.
   final bool isFavorite;
 
+  /// Issuing bank, as a code from the bundled bank list (e.g. `hdfc`,
+  /// `amex`). Null when unknown — the card then shows no bank logo.
+  final String? bankCode;
+
   final String? frontImagePath;
   final String? backImagePath;
 
@@ -27,6 +31,7 @@ class CardEntry {
     required this.createdAt,
     DateTime? updatedAt,
     this.isFavorite = false,
+    this.bankCode,
     this.frontImagePath,
     this.backImagePath,
   }) : updatedAt = updatedAt ?? createdAt;

@@ -50,6 +50,7 @@ CardEntry withoutPin(CardEntry card) => CardEntry(
       createdAt: card.createdAt,
       updatedAt: card.updatedAt,
       isFavorite: card.isFavorite,
+      bankCode: card.bankCode,
       frontImagePath: card.frontImagePath,
       backImagePath: card.backImagePath,
     );

@@ -305,6 +305,7 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
       createdAt: _isEditing ? widget.initialCard!.createdAt : DateTime.now(),
       // Editing must not unpin a favourite.
       isFavorite: widget.initialCard?.isFavorite ?? false,
+      bankCode: widget.initialCard?.bankCode,
       frontImagePath: _frontPath,
       backImagePath: _backPath,
     );
