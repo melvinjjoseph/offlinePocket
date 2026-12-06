@@ -5,6 +5,7 @@ import '../../core/services/backup_service.dart';
 import '../../core/services/image_service.dart';
 import '../../data/local/db/app_database.dart';
 import '../../data/repositories/card_repository_impl.dart';
+import '../../domain/card_fields.dart';
 import '../../domain/entities/card_entry.dart';
 import '../../domain/repositories/card_repository.dart';
 
@@ -56,6 +57,18 @@ class CardsNotifier extends AsyncNotifier<List<CardEntry>> {
     final current = state.valueOrNull?.where((c) => c.id == id).firstOrNull;
     await repo.setFavorite(id, !(current?.isFavorite ?? false));
     ref.invalidateSelf();
+  }
+
+  /// Deletes the stored PIN from every card that has one. Returns how many
+  /// cards were changed.
+  Future<int> removeAllPins() async {
+    final repo = await ref.read(cardRepositoryProvider.future);
+    final withPin = (await repo.getAll()).where((c) => c.hasPin).toList();
+    for (final c in withPin) {
+      await repo.update(withoutPin(c));
+    }
+    ref.invalidateSelf();
+    return withPin.length;
   }
 
   /// Irreversible: removes all cards, scanned images, and the encryption key.

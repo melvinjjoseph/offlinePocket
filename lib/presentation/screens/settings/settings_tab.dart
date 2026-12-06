@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../domain/card_fields.dart';
 import '../../../domain/entities/activity_event.dart';
 import '../../providers/activity_providers.dart';
 import '../../providers/app_providers.dart';
@@ -125,6 +126,15 @@ class SettingsTab extends ConsumerWidget {
                       color: neon.accent, size: 22),
                 ),
                 _ParamCard(
+                  title: 'Store Card PINs',
+                  subtitle:
+                      "Keep each card's PIN in the vault. Never shared or shown in the floating window.",
+                  trailingWidget: Switch(
+                    value: settings.storePins,
+                    onChanged: (v) => _setStorePins(context, ref, v),
+                  ),
+                ),
+                _ParamCard(
                   title: 'Activity Logging',
                   subtitle: 'Record shares, unlocks, and backups on this device',
                   trailingWidget: Switch(
@@ -242,6 +252,50 @@ class SettingsTab extends ConsumerWidget {
             : 'Purge failed: $error'),
         duration: const Duration(seconds: 4),
       ));
+  }
+
+  /// Turning "Store card PINs" off when PINs exist asks whether to delete
+  /// them or just hide them. Turning it on needs no confirmation.
+  Future<void> _setStorePins(
+      BuildContext context, WidgetRef ref, bool value) async {
+    final notifier = ref.read(settingsProvider.notifier);
+    if (value) {
+      await notifier.setStorePins(true);
+      return;
+    }
+    final cards = ref.read(cardsNotifierProvider).valueOrNull ?? const [];
+    final n = cards.where((c) => c.hasPin).length;
+    if (n == 0) {
+      await notifier.setStorePins(false);
+      return;
+    }
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Stop storing PINs?'),
+        content: Text(
+            '$n card${n == 1 ? ' has' : 's have'} a stored PIN. Delete them, or keep them hidden until you turn this back on?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'keep'),
+            child: const Text('Keep them hidden'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'delete'),
+            child: Text('Delete $n stored PIN${n == 1 ? '' : 's'}'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    if (choice == 'delete') {
+      await ref.read(cardsNotifierProvider.notifier).removeAllPins();
+    }
+    await notifier.setStorePins(false);
   }
 
   Future<void> _pickValue({

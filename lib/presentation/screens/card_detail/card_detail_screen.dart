@@ -7,7 +7,9 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/services/pin_auth.dart';
 import '../../../core/services/share_text.dart';
+import '../../providers/settings_provider.dart';
 import '../../../core/services/clipboard_service.dart';
 import '../../../core/services/mini_vault_service.dart';
 import '../../../domain/card_fields.dart';
@@ -18,7 +20,6 @@ import '../../providers/activity_providers.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/card_providers.dart';
 import '../../providers/recently_opened_provider.dart';
-import '../../providers/settings_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/encrypted_image.dart';
 import '../../widgets/fullscreen_gallery.dart';
@@ -171,7 +172,8 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
     bool isCompact(DocumentField f) => f.value.replaceAll(' ', '').length <= 10;
 
     final widgets = <Widget>[];
-    final fields = card.fields;
+    final fields = visibleFields(card,
+        storePins: ref.watch(settingsProvider).storePins);
     var i = 0;
     while (i < fields.length) {
       final f = fields[i];
@@ -604,10 +606,20 @@ class _FieldPanel extends StatefulWidget {
 class _FieldPanelState extends State<_FieldPanel> {
   bool _localReveal = false;
 
-  bool get _revealed => widget.revealAll || _localReveal;
+  bool get _isPin => isPinField(widget.field);
 
-  void _copy() {
+  // "Reveal all" never reveals the PIN — it needs its own confirmed reveal.
+  bool get _revealed => _isPin ? _localReveal : (widget.revealAll || _localReveal);
+
+  Future<void> _toggleReveal() async {
+    if (_isPin && !_localReveal && !await PinAuth.confirm()) return;
+    if (mounted) setState(() => _localReveal = !_localReveal);
+  }
+
+  Future<void> _copy() async {
     final f = widget.field;
+    if (_isPin && !await PinAuth.confirm()) return;
+    if (!mounted) return;
     if (f.isSensitive) {
       ClipboardService.copySensitive(f.value.replaceAll(RegExp(r'[\s\-]'), ''));
     } else {
@@ -630,7 +642,11 @@ class _FieldPanelState extends State<_FieldPanel> {
     final neon = context.neon;
     final text = Theme.of(context).textTheme;
     final f = widget.field;
-    final display = f.isSensitive ? maskValue(f.value, _revealed) : f.value;
+    final display = _isPin && !_revealed
+        ? maskPin(f.value)
+        : f.isSensitive
+            ? maskValue(f.value, _revealed)
+            : f.value;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
@@ -666,7 +682,7 @@ class _FieldPanelState extends State<_FieldPanel> {
               visualDensity: VisualDensity.compact,
               icon: Icon(_localReveal ? Icons.visibility_off : Icons.visibility,
                   size: 18, color: scheme.onSurfaceVariant),
-              onPressed: () => setState(() => _localReveal = !_localReveal),
+              onPressed: _toggleReveal,
               tooltip: _localReveal ? 'Hide' : 'Reveal',
             ),
           IconButton(

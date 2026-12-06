@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/config/app_config.dart';
+import '../../../domain/card_fields.dart';
 import '../../../domain/entities/card_entry.dart';
 import '../../../domain/entities/document_field.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/card_providers.dart';
+import '../../providers/settings_provider.dart';
 import '../scanner/card_scanner_screen.dart';
 import '../../widgets/encrypted_image.dart';
 import '../../widgets/fullscreen_gallery.dart';
@@ -44,6 +46,9 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
 
   bool _isEditing = false;
   String? _cardId;
+  // PIN fields kept out of the form while "Store card PINs" is off; written
+  // back unchanged on save so hiding never deletes a stored PIN.
+  final List<DocumentField> _hiddenPinFields = [];
   // Paths to delete from disk after a successful save (replaced / removed images).
   final List<String> _pathsToDelete = [];
 
@@ -60,7 +65,12 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
       _backPath = initial.backImagePath;
       final config = ref.read(appConfigProvider).valueOrNull ?? AppConfig.fallback;
       final catFields = config.categoryById(initial.category)?.fields ?? [];
+      final storePins = ref.read(settingsProvider).storePins;
       for (final f in initial.fields) {
+        if (isPinField(f) && !storePins) {
+          _hiddenPinFields.add(f);
+          continue;
+        }
         final configField = catFields.where(
           (fc) => fc.name.toLowerCase() == f.key.toLowerCase(),
         ).firstOrNull;
@@ -73,9 +83,27 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
           regex: configField?.regex,
         ));
       }
+      _ensurePinRow();
     } else {
       _populateDefaultFields(AppConfig.fallback);
     }
+  }
+
+  /// Adds an empty PIN row for payment cards while "Store card PINs" is on.
+  void _ensurePinRow() {
+    if (!ref.read(settingsProvider).storePins) return;
+    if (!kPinCategories.contains(_category)) return;
+    if (_fields.any((f) => f.key.text.trim().toUpperCase() == kPinFieldKey)) {
+      return;
+    }
+    _fields.add((
+      key: TextEditingController(text: kPinFieldKey),
+      value: TextEditingController(),
+      sensitive: true,
+      readOnlyKey: true,
+      type: FieldType.masked,
+      regex: kPinRegex,
+    ));
   }
 
   void _populateDefaultFields(AppConfig config) {
@@ -95,6 +123,7 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
         regex: fc.regex,
       ));
     }
+    _ensurePinRow();
     setState(() {});
   }
 
@@ -265,7 +294,8 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
             isSensitive: f.sensitive,
           ),
         )
-        .toList();
+        .toList()
+      ..addAll(_hiddenPinFields);
 
     final card = CardEntry(
       id: _isEditing ? _cardId! : _uuid.v4(),
@@ -273,6 +303,8 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
       label: _labelController.text.trim(),
       fields: fields,
       createdAt: _isEditing ? widget.initialCard!.createdAt : DateTime.now(),
+      // Editing must not unpin a favourite.
+      isFavorite: widget.initialCard?.isFavorite ?? false,
       frontImagePath: _frontPath,
       backImagePath: _backPath,
     );

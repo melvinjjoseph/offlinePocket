@@ -34,3 +34,25 @@ extension CardFieldsX on CardEntry {
 
   bool get hasPin => fields.any((f) => isPinField(f) && f.value.isNotEmpty);
 }
+
+/// Fields shown on screen: the PIN only when the user has turned on
+/// "Store card PINs". Hiding never deletes — the stored value is untouched.
+List<DocumentField> visibleFields(CardEntry card, {required bool storePins}) =>
+    storePins ? card.fields : card.fieldsExcludingPin;
+
+/// A copy of [card] with the PIN field removed (used when the user chooses
+/// to delete stored PINs).
+CardEntry withoutPin(CardEntry card) => CardEntry(
+      id: card.id,
+      category: card.category,
+      label: card.label,
+      fields: card.fieldsExcludingPin,
+      createdAt: card.createdAt,
+      updatedAt: card.updatedAt,
+      isFavorite: card.isFavorite,
+      frontImagePath: card.frontImagePath,
+      backImagePath: card.backImagePath,
+    );
+
+/// Masked PIN display: fixed width, so neither digits nor length leak.
+String maskPin(String value) => '••••';
