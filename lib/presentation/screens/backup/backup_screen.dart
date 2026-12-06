@@ -212,6 +212,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           fields: card.fields,
           createdAt: card.createdAt,
           isFavorite: card.isFavorite,
+          bankCode: card.bankCode,
           frontImagePath: frontPath,
           backImagePath: backPath,
         ));

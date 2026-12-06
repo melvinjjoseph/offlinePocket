@@ -59,6 +59,8 @@ class BackupService {
           'label': c.label,
           'created_at': c.createdAt.millisecondsSinceEpoch,
           'is_favorite': c.isFavorite,
+          // v3.4+: optional; absent in older backups (restores as null).
+          if (c.bankCode != null) 'bank_code': c.bankCode,
           'fields': c.fields
               .map((f) => {
                     'key': f.key,
@@ -118,6 +120,8 @@ class BackupService {
         createdAt: DateTime.fromMillisecondsSinceEpoch(m['created_at'] as int),
         // Older backups predate favorites; default to unpinned.
         isFavorite: (m['is_favorite'] as bool?) ?? false,
+        // Older backups predate bank logos.
+        bankCode: m['bank_code'] as String?,
         fields: (m['fields'] as List<dynamic>).map((f) {
           final fm = f as Map<String, dynamic>;
           return DocumentField(
