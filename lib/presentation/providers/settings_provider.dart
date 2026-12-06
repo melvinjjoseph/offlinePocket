@@ -86,6 +86,10 @@ class SettingsNotifier extends Notifier<AppSettings> {
     await prefs.setInt(_kClipboard, seconds);
   }
 
+  /// True once the user (or the one-time legacy check) has set the switch.
+  Future<bool> storePinsChosen() async =>
+      (await SharedPreferences.getInstance()).containsKey(_kStorePins);
+
   Future<void> setStorePins(bool value) async {
     state = state.copyWith(storePins: value);
     final prefs = await SharedPreferences.getInstance();

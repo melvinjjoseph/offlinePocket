@@ -82,13 +82,16 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
         final configField = catFields.where(
           (fc) => fc.name.toLowerCase() == f.key.toLowerCase(),
         ).firstOrNull;
+        final pin = isPinField(f);
         _fields.add((
-          key: TextEditingController(text: f.key),
+          // A PIN row keeps its managed shape: fixed key (renaming it would
+          // turn it into an ordinary, shareable field), 4–6 digit rule.
+          key: TextEditingController(text: pin ? kPinFieldKey : f.key),
           value: TextEditingController(text: f.value),
-          sensitive: f.isSensitive,
-          readOnlyKey: false,
-          type: f.type,
-          regex: configField?.regex,
+          sensitive: pin || f.isSensitive,
+          readOnlyKey: pin,
+          type: pin ? FieldType.masked : f.type,
+          regex: pin ? kPinRegex : configField?.regex,
         ));
       }
       _ensurePinRow();

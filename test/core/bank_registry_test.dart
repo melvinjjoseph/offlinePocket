@@ -48,6 +48,10 @@ void main() {
       }
     });
 
+    test('South Indian Bank is not swallowed by the Indian Bank rule', () {
+      expect(real.prefixes.values.where((c) => c == 'sibl'), isNotEmpty);
+    });
+
     test('every prefix points at a known bank', () {
       for (final code in real.prefixes.values) {
         expect(real.byCode(code), isNotNull, reason: code);

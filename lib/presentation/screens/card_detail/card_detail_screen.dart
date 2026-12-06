@@ -105,8 +105,16 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
                   onPressed: () => setState(() => _revealAll = !_revealAll),
                 ),
               PopupMenuButton<String>(
-                onSelected: (v) {
+                onSelected: (v) async {
                   if (v == 'edit') {
+                    // The editor shows the PIN in plain text — same fresh
+                    // check as revealing it here.
+                    if (editNeedsPinAuth(card,
+                            storePins: ref.read(settingsProvider).storePins) &&
+                        !await PinAuth.confirm()) {
+                      return;
+                    }
+                    if (!context.mounted) return;
                     Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => AddCardScreen(initialCard: card)));
                   } else if (v == 'share') {
@@ -625,11 +633,13 @@ class _FieldPanelState extends State<_FieldPanel> {
     if (mounted) setState(() => _localReveal = !_localReveal);
   }
 
+  bool get _sensitive => isSensitiveField(widget.field);
+
   Future<void> _copy() async {
     final f = widget.field;
     if (_isPin && !await PinAuth.confirm()) return;
     if (!mounted) return;
-    if (f.isSensitive) {
+    if (_sensitive) {
       ClipboardService.copySensitive(f.value.replaceAll(RegExp(r'[\s\-]'), ''));
     } else {
       Clipboard.setData(ClipboardData(text: f.value));
@@ -638,7 +648,7 @@ class _FieldPanelState extends State<_FieldPanel> {
       // Replace rather than queue — repeated copies shouldn't stack toasts.
       ..clearSnackBars()
       ..showSnackBar(SnackBar(
-        content: Text(f.isSensitive
+        content: Text(_sensitive
             ? '${f.key} copied — auto-clears after ${ClipboardService.clearDelaySeconds}s'
             : '${f.key} copied'),
         duration: const Duration(seconds: 2),
@@ -653,7 +663,7 @@ class _FieldPanelState extends State<_FieldPanel> {
     final f = widget.field;
     final display = _isPin && !_revealed
         ? maskPin(f.value)
-        : f.isSensitive
+        : _sensitive
             ? maskValue(f.value, _revealed)
             : f.value;
 
@@ -677,16 +687,16 @@ class _FieldPanelState extends State<_FieldPanel> {
                   display,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: (f.isSensitive ? text.labelLarge : text.bodyLarge)
+                  style: (_sensitive ? text.labelLarge : text.bodyLarge)
                       ?.copyWith(
-                    color: f.isSensitive ? neon.accent : scheme.onSurface,
-                    letterSpacing: f.isSensitive && !_revealed ? 2 : null,
+                    color: _sensitive ? neon.accent : scheme.onSurface,
+                    letterSpacing: _sensitive && !_revealed ? 2 : null,
                   ),
                 ),
               ],
             ),
           ),
-          if (f.isSensitive)
+          if (_sensitive)
             IconButton(
               visualDensity: VisualDensity.compact,
               icon: Icon(_localReveal ? Icons.visibility_off : Icons.visibility,

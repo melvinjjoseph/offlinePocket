@@ -20,16 +20,19 @@ extension CardFieldsX on CardEntry {
   List<DocumentField> get fieldsExcludingPin =>
       fields.where((f) => !isPinField(f)).toList();
 
-  /// The card's "primary number": first sensitive field with ≥12 digits,
-  /// else the first sensitive field. Never the PIN.
+  /// The card's "primary number": first sensitive field with ≥12 digits.
+  /// Non-payment cards (IDs, passports) fall back to the first sensitive
+  /// field; payment cards don't, so a card with no number never offers its
+  /// CVV as "the number". Never the PIN.
   DocumentField? get primaryNumberField {
     final safe = fieldsExcludingPin;
-    return safe
-            .where((f) =>
-                f.isSensitive &&
-                f.value.replaceAll(RegExp(r'\D'), '').length >= 12)
-            .firstOrNull ??
-        safe.where((f) => f.isSensitive && f.value.isNotEmpty).firstOrNull;
+    final long = safe
+        .where((f) =>
+            f.isSensitive &&
+            f.value.replaceAll(RegExp(r'\D'), '').length >= 12)
+        .firstOrNull;
+    if (long != null || kPinCategories.contains(category)) return long;
+    return safe.where((f) => f.isSensitive && f.value.isNotEmpty).firstOrNull;
   }
 
   bool get hasPin => fields.any((f) => isPinField(f) && f.value.isNotEmpty);
@@ -57,3 +60,18 @@ CardEntry withoutPin(CardEntry card) => CardEntry(
 
 /// Masked PIN display: fixed width, so neither digits nor length leak.
 String maskPin(String value) => '••••';
+
+/// A PIN is always handled as sensitive (masked, auto-clearing copy), even
+/// if a pre-3.4 card saved a hand-made "PIN" field as non-sensitive.
+bool isSensitiveField(DocumentField f) => f.isSensitive || isPinField(f);
+
+/// Opening the editor would show the PIN in plain text, so it needs the same
+/// fresh check as revealing it — but only while PINs are shown at all.
+bool editNeedsPinAuth(CardEntry card, {required bool storePins}) =>
+    storePins && card.hasPin;
+
+/// Users who added their own "PIN" field before 3.4 would otherwise see it
+/// vanish (the setting defaults off). Turn the setting on for them once,
+/// unless they've already chosen.
+bool shouldAutoEnablePins(List<CardEntry> cards, {required bool userHasChosen}) =>
+    !userHasChosen && cards.any((c) => c.hasPin);

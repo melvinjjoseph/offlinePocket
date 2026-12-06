@@ -41,6 +41,9 @@ ISSUER_RULES = [
     ('CENTRAL BANK OF INDIA', 'cbin'),
     ('UNION BANK OF INDIA', 'ubin'),
     ('UNITED BANK OF INDIA', 'punb'),       # merged into PNB 2020
+    ('INDUSTRIAL DEVELOPMENT BANK', 'ibkl'),
+    ('SMALL INDUSTRIES DEVELOPMENT', None),  # SIDBI — no logo, don't guess
+    ('EXPORT-IMPORT BANK', None),            # EXIM — no logo, don't guess
     ('BANK OF INDIA', 'bkid'),
     ('CORPORATION BANK', 'ubin'),           # merged into Union 2020
     ('ANDHRA BANK', 'ubin'),                # merged into Union 2020
@@ -50,10 +53,13 @@ ISSUER_RULES = [
     ('ORIENTAL BANK OF COMMERCE', 'punb'),  # merged into PNB 2020
     ('ALLAHABAD BANK', 'idib'),             # merged into Indian Bank 2020
     ('INDIAN OVERSEAS', 'ioba'),
+    ('SOUTH INDIAN BANK', 'sibl'),          # must precede 'INDIAN BANK'
     ('INDIAN BANK', 'idib'),
     ('BANK OF MAHARASHTRA', 'mahb'),
     ('STANDARD CHARTERED', 'scbl'),
-    ('CITI', 'citi'),
+    ('CITIBANK', 'citi'),
+    ('CITICORP', 'citi'),
+    ('CITI PREPAID', 'citi'),
     ('HONGKONG AND SHANGHAI', 'hsbc'),
     ('HSBC', 'hsbc'),
     ('DBS', 'dbss'),
@@ -63,7 +69,6 @@ ISSUER_RULES = [
     ('KARNATAKA BANK', 'karb'),
     ('KARUR VYSYA', 'kvbl'),
     ('CATHOLIC SYRIAN', 'csbk'),
-    ('SOUTH INDIAN BANK', 'sibl'),
     ('CITY UNION', 'ciub'),
     ('DEUTSCHE', 'deut'),
     ('BNP PARIBAS', 'bnpa'),

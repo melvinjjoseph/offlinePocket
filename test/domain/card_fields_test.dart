@@ -16,6 +16,7 @@ CardEntry card(List<DocumentField> fields) => CardEntry(
 void main() {
   pinVisibilityTests();
   pinMaskTests();
+  reviewFixTests();
   test('fieldsExcludingPin drops PIN regardless of case', () {
     final c = card([f('Card Number', '4111', s: true), f('pin', '1234', s: true), f('CVV', '123', s: true)]);
     expect(c.fieldsExcludingPin.map((x) => x.key), ['Card Number', 'CVV']);
@@ -66,5 +67,38 @@ void pinMaskTests() {
   test('maskPin hides every digit and the length', () {
     expect(maskPin('123456'), '••••');
     expect(maskPin('1234'), '••••');
+  });
+}
+
+void reviewFixTests() {
+  test('payment card with empty number has no primary number (never the CVV)', () {
+    final c = card([f('Card Number', '', s: true), f('CVV', '123', s: true)]);
+    expect(c.primaryNumberField, isNull);
+  });
+
+  test('non-payment card still falls back to first sensitive field', () {
+    final p = CardEntry(id: 'p', category: 'passport', label: 'P', createdAt: DateTime(2026),
+        fields: [f('Passport Number', 'A1234567', s: true)]);
+    expect(p.primaryNumberField?.key, 'Passport Number');
+  });
+
+  test('editing a card with a stored PIN needs a fresh check only while PINs are shown', () {
+    final withPin = card([f('PIN', '1234', s: true)]);
+    expect(editNeedsPinAuth(withPin, storePins: true), isTrue);
+    expect(editNeedsPinAuth(withPin, storePins: false), isFalse);
+    expect(editNeedsPinAuth(card([f('CVV', '1', s: true)]), storePins: true), isFalse);
+  });
+
+  test('auto-enable PINs when a pre-3.4 card already has a PIN and the user never chose', () {
+    final legacy = [card([f('pin', '1234')])];
+    expect(shouldAutoEnablePins(legacy, userHasChosen: false), isTrue);
+    expect(shouldAutoEnablePins(legacy, userHasChosen: true), isFalse);
+    expect(shouldAutoEnablePins([card([f('CVV', '1')])], userHasChosen: false), isFalse);
+  });
+
+  test('a PIN is treated as sensitive even if saved as non-sensitive', () {
+    expect(isSensitiveField(f('pin', '1234')), isTrue);
+    expect(isSensitiveField(f('Cardholder Name', 'M J')), isFalse);
+    expect(isSensitiveField(f('CVV', '123', s: true)), isTrue);
   });
 }

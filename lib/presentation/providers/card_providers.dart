@@ -9,6 +9,7 @@ import '../../domain/card_fields.dart';
 import '../../domain/entities/card_entry.dart';
 import '../../domain/repositories/card_repository.dart';
 import 'bank_detect_provider.dart';
+import 'settings_provider.dart';
 
 final cryptoServiceProvider = Provider<CryptoService>((ref) => CryptoService());
 final keystoreServiceProvider = Provider<KeystoreService>((ref) => KeystoreService());
@@ -32,7 +33,20 @@ class CardsNotifier extends AsyncNotifier<List<CardEntry>> {
   @override
   Future<List<CardEntry>> build() async {
     final repo = await ref.watch(cardRepositoryProvider.future);
-    return repo.getAll();
+    final cards = await repo.getAll();
+    await _enablePinsForLegacyCards(cards);
+    return cards;
+  }
+
+  /// Cards saved before 3.4 may already carry a hand-made "PIN" field. With
+  /// the setting defaulting off it would silently vanish, so turn the
+  /// setting on once for those users (they can still switch it off).
+  Future<void> _enablePinsForLegacyCards(List<CardEntry> cards) async {
+    final settings = ref.read(settingsProvider.notifier);
+    if (shouldAutoEnablePins(cards,
+        userHasChosen: await settings.storePinsChosen())) {
+      await settings.setStorePins(true);
+    }
   }
 
   Future<void> save(CardEntry card) async {
