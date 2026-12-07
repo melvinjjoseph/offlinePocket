@@ -62,6 +62,7 @@ class CardRepositoryImpl implements CardRepository {
       // existing backup as of now.
       updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
       isFavorite: Value(card.isFavorite),
+      bankCode: Value(card.bankCode),
       frontImagePath: Value(card.frontImagePath),
       backImagePath: Value(card.backImagePath),
     ));
@@ -94,6 +95,7 @@ class CardRepositoryImpl implements CardRepository {
       createdAt: card.createdAt.millisecondsSinceEpoch,
       updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
       isFavorite: Value(card.isFavorite),
+      bankCode: Value(card.bankCode),
       frontImagePath: Value(card.frontImagePath),
       backImagePath: Value(card.backImagePath),
     ));
@@ -123,6 +125,10 @@ class CardRepositoryImpl implements CardRepository {
   @override
   Future<void> setFavorite(String id, bool value) =>
       _db.cardsDao.setFavorite(id, value);
+
+  @override
+  Future<void> setBankCode(String id, String? code) =>
+      _db.cardsDao.setBankCode(id, code);
 
   @override
   Future<void> purgeAll() async {
@@ -169,6 +175,7 @@ class CardRepositoryImpl implements CardRepository {
       updatedAt: DateTime.fromMillisecondsSinceEpoch(
           row.updatedAt ?? row.createdAt),
       isFavorite: row.isFavorite,
+      bankCode: row.bankCode,
       frontImagePath: row.frontImagePath,
       backImagePath: row.backImagePath,
     );

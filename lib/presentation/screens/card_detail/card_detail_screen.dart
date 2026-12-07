@@ -7,8 +7,13 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/services/pin_auth.dart';
+import '../../widgets/bank_logo.dart';
+import '../../../core/services/share_text.dart';
+import '../../providers/settings_provider.dart';
 import '../../../core/services/clipboard_service.dart';
 import '../../../core/services/mini_vault_service.dart';
+import '../../../domain/card_fields.dart';
 import '../../../domain/entities/activity_event.dart';
 import '../../../domain/entities/card_entry.dart';
 import '../../../domain/entities/document_field.dart';
@@ -16,7 +21,6 @@ import '../../providers/activity_providers.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/card_providers.dart';
 import '../../providers/recently_opened_provider.dart';
-import '../../providers/settings_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/encrypted_image.dart';
 import '../../widgets/fullscreen_gallery.dart';
@@ -101,8 +105,16 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
                   onPressed: () => setState(() => _revealAll = !_revealAll),
                 ),
               PopupMenuButton<String>(
-                onSelected: (v) {
+                onSelected: (v) async {
                   if (v == 'edit') {
+                    // The editor shows the PIN in plain text — same fresh
+                    // check as revealing it here.
+                    if (editNeedsPinAuth(card,
+                            storePins: ref.read(settingsProvider).storePins) &&
+                        !await PinAuth.confirm()) {
+                      return;
+                    }
+                    if (!context.mounted) return;
                     Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => AddCardScreen(initialCard: card)));
                   } else if (v == 'share') {
@@ -169,7 +181,8 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
     bool isCompact(DocumentField f) => f.value.replaceAll(' ', '').length <= 10;
 
     final widgets = <Widget>[];
-    final fields = card.fields;
+    final fields = visibleFields(card,
+        storePins: ref.watch(settingsProvider).storePins);
     var i = 0;
     while (i < fields.length) {
       final f = fields[i];
@@ -258,7 +271,9 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
     }
     if (!context.mounted) return;
     final seconds = ref.read(settingsProvider).clipboardClearSeconds;
-    await MiniVaultService.launch(context, card, clipboardSeconds: seconds);
+    final bank = ref.read(bankRegistryProvider).valueOrNull?.byCode(card.bankCode);
+    await MiniVaultService.launch(context, card,
+        clipboardSeconds: seconds, bankLogoAsset: bank?.symbolAsset);
   }
 
   void _showShareSheet(BuildContext context, WidgetRef ref, CardEntry card, CategoryConfig? cat) {
@@ -307,6 +322,17 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
                 _confirmShareAsText(context, card, cat);
               },
             ),
+            if (buildNumberOnlyText(card) != null)
+              ListTile(
+                leading: const Icon(Icons.call_split),
+                title: const Text('Send in parts'),
+                subtitle: const Text(
+                    'Recommended — easy for the receiver to copy'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _sendInParts(context, card);
+                },
+              ),
             const SizedBox(height: 12),
           ],
         ),
@@ -351,12 +377,11 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
     }
   }
 
-  Future<void> _confirmShareAsText(BuildContext context, CardEntry card, CategoryConfig? cat) async {
-    final hasSensitive = card.fields.any((f) => f.isSensitive);
-    if (!hasSensitive) {
-      _shareAsText(card, cat);
-      return;
-    }
+  /// Shared warning before any text share of a card with sensitive fields.
+  /// Returns true when the user chooses to proceed.
+  Future<bool> _confirmSensitiveShare(BuildContext context, CardEntry card) async {
+    final hasSensitive = card.fieldsExcludingPin.any((f) => f.isSensitive);
+    if (!hasSensitive) return true;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -378,29 +403,65 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
         ],
       ),
     );
-    if (confirm == true) _shareAsText(card, cat);
+    return confirm == true;
+  }
+
+  Future<void> _confirmShareAsText(BuildContext context, CardEntry card, CategoryConfig? cat) async {
+    if (await _confirmSensitiveShare(context, card)) _shareAsText(card, cat);
   }
 
   Future<void> _shareAsText(CardEntry card, CategoryConfig? cat) async {
-    final buf = StringBuffer();
-    buf.writeln('${cat?.label ?? card.category} — ${card.label}');
-    buf.writeln('─' * 32);
-    for (final f in card.fields) {
-      buf.writeln('${f.key}: ${f.value}');
-    }
-    buf.writeln();
-    buf.write('Shared from OfflinePocket');
-    final result =
-        await SharePlus.instance.share(ShareParams(text: buf.toString()));
+    await _shareText(
+        card, buildFullShareText(card, cat?.label ?? card.category));
+  }
+
+  /// Shares [text] and logs a completed share. Returns the share status.
+  Future<ShareResultStatus> _shareText(CardEntry card, String text) async {
+    final result = await SharePlus.instance.share(ShareParams(text: text));
     // Only record a completed share — a dismissed sheet leaked nothing.
     if (result.status == ShareResultStatus.success) {
       await ref.read(activityLoggerProvider).log(
             ActivityType.sharedAsText,
             cardId: card.id,
-            sensitive: card.fields.any((f) => f.isSensitive),
+            sensitive: card.fieldsExcludingPin.any((f) => f.isSensitive),
             target: result.raw.isEmpty ? null : result.raw,
           );
     }
+    return result.status;
+  }
+
+  /// "Send in parts": the bare number as its own message, then the remaining
+  /// details as a second message (the user can tap "Done" to skip it), so
+  /// the receiver can long-press-copy the number cleanly.
+  Future<void> _sendInParts(BuildContext context, CardEntry card) async {
+    final number = buildNumberOnlyText(card);
+    if (number == null) return;
+    if (!await _confirmSensitiveShare(context, card)) return;
+    if (!context.mounted) return;
+
+    final status = await _shareText(card, number);
+    if (status == ShareResultStatus.dismissed) return;
+    if (!context.mounted) return;
+
+    final sendRest = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Send the rest?'),
+        content: const Text(
+            'Send the name, expiry and other details as a second message.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Done'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Send details'),
+          ),
+        ],
+      ),
+    );
+    if (sendRest == true) await _shareText(card, buildDetailsText(card));
   }
 }
 
@@ -420,18 +481,20 @@ class _HeroCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     // Pick the "primary" number-like field.
+    // The PIN is never shown on the hero card.
+    final heroFields = card.fieldsExcludingPin;
     DocumentField? primary;
-    for (final f in card.fields) {
+    for (final f in heroFields) {
       final digits = f.value.replaceAll(RegExp(r'\D'), '');
       if (f.isSensitive && digits.length >= 4) {
         primary = f;
         break;
       }
     }
-    primary ??= card.fields.isNotEmpty ? card.fields.first : null;
+    primary ??= heroFields.isNotEmpty ? heroFields.first : null;
 
     final secondaries =
-        card.fields.where((f) => f != primary).take(2).toList();
+        heroFields.where((f) => f != primary).take(2).toList();
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -459,8 +522,14 @@ class _HeroCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: text.labelMedium?.copyWith(color: neon.accent)),
               ),
-              Icon(Icons.contactless_outlined,
-                  color: Colors.white.withValues(alpha: 0.5), size: 22),
+              BankLogo(
+                bankCode: card.bankCode,
+                full: true,
+                size: 22,
+                badge: true,
+                fallback: Icon(Icons.contactless_outlined,
+                    color: Colors.white.withValues(alpha: 0.5), size: 22),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -536,11 +605,23 @@ class _FieldPanel extends StatefulWidget {
 class _FieldPanelState extends State<_FieldPanel> {
   bool _localReveal = false;
 
-  bool get _revealed => widget.revealAll || _localReveal;
+  bool get _isPin => isPinField(widget.field);
 
-  void _copy() {
+  // "Reveal all" never reveals the PIN — it needs its own confirmed reveal.
+  bool get _revealed => _isPin ? _localReveal : (widget.revealAll || _localReveal);
+
+  Future<void> _toggleReveal() async {
+    if (_isPin && !_localReveal && !await PinAuth.confirm()) return;
+    if (mounted) setState(() => _localReveal = !_localReveal);
+  }
+
+  bool get _sensitive => isSensitiveField(widget.field);
+
+  Future<void> _copy() async {
     final f = widget.field;
-    if (f.isSensitive) {
+    if (_isPin && !await PinAuth.confirm()) return;
+    if (!mounted) return;
+    if (_sensitive) {
       ClipboardService.copySensitive(f.value.replaceAll(RegExp(r'[\s\-]'), ''));
     } else {
       Clipboard.setData(ClipboardData(text: f.value));
@@ -549,7 +630,7 @@ class _FieldPanelState extends State<_FieldPanel> {
       // Replace rather than queue — repeated copies shouldn't stack toasts.
       ..clearSnackBars()
       ..showSnackBar(SnackBar(
-        content: Text(f.isSensitive
+        content: Text(_sensitive
             ? '${f.key} copied — auto-clears after ${ClipboardService.clearDelaySeconds}s'
             : '${f.key} copied'),
         duration: const Duration(seconds: 2),
@@ -562,7 +643,11 @@ class _FieldPanelState extends State<_FieldPanel> {
     final neon = context.neon;
     final text = Theme.of(context).textTheme;
     final f = widget.field;
-    final display = f.isSensitive ? maskValue(f.value, _revealed) : f.value;
+    final display = _isPin && !_revealed
+        ? maskPin(f.value)
+        : _sensitive
+            ? maskValue(f.value, _revealed)
+            : f.value;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
@@ -584,21 +669,21 @@ class _FieldPanelState extends State<_FieldPanel> {
                   display,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: (f.isSensitive ? text.labelLarge : text.bodyLarge)
+                  style: (_sensitive ? text.labelLarge : text.bodyLarge)
                       ?.copyWith(
-                    color: f.isSensitive ? neon.accent : scheme.onSurface,
-                    letterSpacing: f.isSensitive && !_revealed ? 2 : null,
+                    color: _sensitive ? neon.accent : scheme.onSurface,
+                    letterSpacing: _sensitive && !_revealed ? 2 : null,
                   ),
                 ),
               ],
             ),
           ),
-          if (f.isSensitive)
+          if (_sensitive)
             IconButton(
               visualDensity: VisualDensity.compact,
               icon: Icon(_localReveal ? Icons.visibility_off : Icons.visibility,
                   size: 18, color: scheme.onSurfaceVariant),
-              onPressed: () => setState(() => _localReveal = !_localReveal),
+              onPressed: _toggleReveal,
               tooltip: _localReveal ? 'Hide' : 'Reveal',
             ),
           IconButton(

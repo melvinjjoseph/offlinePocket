@@ -36,6 +36,12 @@ A security-first, **offline-only** digital wallet for Android. Store cards and i
 
 **Floating mini-vault** — Float a card's fields in a draggable, screenshot-blocked window over other apps for one-tap copying without app-switching (Android). Runs in an isolated engine that never touches the database, auto-copies the card number on launch, and closes on return to the app or on any vault lock. Requires the "Display over other apps" permission, granted on first use.
 
+**Card PIN (optional)** — Turn on **Settings → Store Card PINs** to keep a PIN with each credit, debit or prepaid card. It's encrypted like every other field, fully masked, and revealing or copying it asks for your fingerprint or face again. It is never included when sharing, never shown in the floating window, and never appears in card previews. Switching the setting off lets you delete stored PINs or keep them hidden.
+
+**Bank logos** — Cards show their bank's logo so you can pick the right one at a glance. The bank is detected offline from the first digits of the card number and confirmed by you ("Looks like HDFC Bank — Correct?"), or chosen from a searchable list. Covers 87 Indian and India-operating banks plus American Express. A one-time **Detect banks for my existing cards** action in Settings adds logos to cards saved before this feature.
+
+**Send in parts** — Alongside *Share as text*, a recommended option that sends the card number as its own message (digits only), then optionally the remaining details as a second message — so the receiver can long-press-copy the number cleanly.
+
 ### Supported categories
 
 Credit Card · Debit Card · Prepaid Card · Passport · Driving Licence · National ID · Generic ID
@@ -63,7 +69,17 @@ No plaintext values are written to disk. Backup files are opaque without the pas
 
 ## Tech Stack
 
-Flutter 3.44 · Riverpod · Drift/SQLite · SQLCipher · PointyCastle · ML Kit · go_router
+Flutter 3.44 · Riverpod · Drift/SQLite · SQLCipher · PointyCastle · ML Kit · go_router · flutter_svg
+
+---
+
+## Third-party data
+
+- Bank logos: [praveenpuglia/indian-banks](https://github.com/praveenpuglia/indian-banks). Logos are trademarks of their respective banks, used only to help users identify their own cards; OfflinePocket is not affiliated with any bank.
+- Card-number prefixes: [Techbuddie-Solutions/binlist-data](https://github.com/Techbuddie-Solutions/binlist-data) (a merge of [iannuttall/binlist-data](https://github.com/iannuttall/binlist-data) and [venelinkochev/bin-list-data](https://github.com/venelinkochev/bin-list-data)), licensed CC-BY-4.0.
+- American Express mark: [Simple Icons](https://github.com/simple-icons/simple-icons), CC0.
+
+Details in `assets/banks/SOURCE.md`; regenerate with `tool/build_bank_assets.py`.
 
 ---
 
@@ -118,4 +134,5 @@ OfflinePocket collects nothing. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
 - [x] Activity log
 - [x] Favorites & backup-health tracking
 - [x] Floating mini-vault overlay (Android)
+- [x] Card PINs, bank logos, send in parts
 - [ ] iOS support

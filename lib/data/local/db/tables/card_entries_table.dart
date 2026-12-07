@@ -12,6 +12,8 @@ class CardEntriesTable extends Table {
   BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
   TextColumn get frontImagePath => text().nullable()();
   TextColumn get backImagePath => text().nullable()();
+  // v7: issuing bank code (see assets/banks/banks.json). Null = unknown.
+  TextColumn get bankCode => text().nullable()();
 
   @override
   String get tableName => 'card_entries';

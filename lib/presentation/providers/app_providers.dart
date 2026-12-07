@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/banks/bank_registry.dart';
 import '../../core/config/app_config.dart';
 import '../screens/auth/auth_gate.dart';
 import '../screens/home/main_shell.dart';
@@ -17,6 +18,10 @@ final appConfigProvider = FutureProvider<AppConfig>((ref) async {
     return AppConfig.fallback;
   }
 });
+
+/// Bundled bank names, logos and card-number prefixes (offline).
+final bankRegistryProvider = FutureProvider<BankRegistry>(
+    (ref) => BankRegistry.load(rootBundle));
 
 final onboardingSeenProvider = StateProvider<bool>((_) => false);
 

@@ -4,6 +4,34 @@ Tracks features built, bugs fixed, and decisions made across versions.
 
 ---
 
+## v3.4.0 — Card PIN, bank logos, send in parts
+
+Three user requests. Design: `docs/superpowers/specs/2026-12-06-pin-bank-logos-split-share-design.md`; plan alongside in `docs/superpowers/plans/`.
+
+### Card PIN (optional)
+- Settings → **Store Card PINs**, off by default (`setting_store_pins`). Payment categories only; a 4–6 digit `PIN` field stored as an ordinary encrypted `DocumentField`, not added to `config.json`.
+- One choke point — `lib/domain/card_fields.dart` (`fieldsExcludingPin`, `primaryNumberField`) — now feeds every preview and egress path: Share as text, Send in parts, mini-vault payload + auto-copy, `cardPreviewLine`, `_HeroCard`. Before this, a card with an empty number would have shown the PIN's last 4 digits in previews.
+- `maskValue` shows the last 4 characters of values longer than 4, which would leak 4 of a 6-digit PIN; PINs use a fixed `••••` (`maskPin`).
+- Reveal/copy require a fresh `local_auth` prompt (`PinAuth`). "Reveal all" never reveals the PIN.
+- Turning the setting off with PINs stored → *Delete N stored PINs* / *Keep them hidden*. Hidden PINs are written back unchanged when a card is edited.
+- Backups carry the PIN as a normal field. **Known edge:** restoring a 3.4 backup on an older app shows the PIN as an ordinary field.
+
+### Bank logos
+- 87 banks from `praveenpuglia/indian-banks` (SVG symbol + wordmark) plus Amex (Simple Icons). `flutter_svg` added; a test renders all 176 files.
+- Offline detection: `assets/banks/bins.json`, ~6,800 Indian 6-digit prefixes (incl. ~3,100 RuPay) from `Techbuddie-Solutions/binlist-data` (CC-BY-4.0, Feb 2025 data) with issuer names mapped to bank codes, including merged banks → successor (Vijaya/Dena → BoB, Syndicate → Canara, Citi India → Axis, etc.), plus `34`/`37` → Amex. The first build used 2020-only data (`iannuttall/binlist-data`, no RuPay) and matched none of a tester's 2024+ HDFC/SBI/IDFC cards — hence the swap. The one-time detect flag now stores the data version (`kBankDataVersion`) so a data upgrade re-offers the pass.
+- Schema v7: `card_entries.bank_code` (nullable). Backups add an optional `bank_code` key; backup file version unchanged (still 1). A real v3.3 backup fixture is under `test/fixtures/`.
+- Add/edit: live "Looks like {bank} — Correct / Change" banner; otherwise a "Choose bank" row with a searchable picker.
+- Logos on a white plate (they're drawn for light backgrounds) on list tiles, favourites, hero card (wordmark) and the mini-vault header.
+- One-time **Detect banks for my existing cards** (Settings → Vault Maintenance): review, then save; flag `bank_detect_done` hides it for good; Purge All Data resets it.
+
+### Send in parts
+- New share-sheet option beside the unchanged *Share as text*: card number alone (digits only), then optionally "Send the rest?" → label + remaining non-PIN fields. Each completed share is logged.
+
+### Fixes along the way
+- Editing a card no longer un-favourites it (`AddCardScreen._save` never passed `isFavorite`).
+
+---
+
 ## v3.3.0 — Secure floating mini-vault (system overlay)
 
 A draggable, screenshot-blocked overlay that floats a card's fields over other apps, so filling a card number into a third-party form no longer means bouncing back and forth between apps. Android-only (system overlays don't exist on iOS).

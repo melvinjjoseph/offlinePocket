@@ -32,6 +32,14 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
       (update(cardEntriesTable)..where((t) => t.id.equals(id)))
           .write(CardEntriesTableCompanion(isFavorite: Value(value)));
 
+  /// Sets or clears the bank code. Bumps [updatedAt] — the bank is backup
+  /// content, so the backup nudge should reflect it.
+  Future<void> setBankCode(String id, String? code) =>
+      (update(cardEntriesTable)..where((t) => t.id.equals(id))).write(
+          CardEntriesTableCompanion(
+              bankCode: Value(code),
+              updatedAt: Value(DateTime.now().millisecondsSinceEpoch)));
+
   Future<void> upsertField(DocumentFieldsTableCompanion field) =>
       into(documentFieldsTable).insertOnConflictUpdate(field);
 

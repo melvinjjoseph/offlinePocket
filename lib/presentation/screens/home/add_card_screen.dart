@@ -3,12 +3,17 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/banks/bank_registry.dart';
 import '../../../core/config/app_config.dart';
+import '../../../domain/card_fields.dart';
 import '../../../domain/entities/card_entry.dart';
 import '../../../domain/entities/document_field.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/card_providers.dart';
+import '../../providers/settings_provider.dart';
 import '../scanner/card_scanner_screen.dart';
+import '../../widgets/bank_logo.dart';
+import '../../widgets/bank_picker.dart';
 import '../../widgets/encrypted_image.dart';
 import '../../widgets/fullscreen_gallery.dart';
 
@@ -44,6 +49,13 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
 
   bool _isEditing = false;
   String? _cardId;
+  // PIN fields kept out of the form while "Store card PINs" is off; written
+  // back unchanged on save so hiding never deletes a stored PIN.
+  final List<DocumentField> _hiddenPinFields = [];
+  // Issuing bank (payment cards only). Null = not chosen yet.
+  String? _bankCode;
+  // The user said "Change" on a suggestion — stop suggesting.
+  bool _suggestionDismissed = false;
   // Paths to delete from disk after a successful save (replaced / removed images).
   final List<String> _pathsToDelete = [];
 
@@ -55,27 +67,54 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
       _isEditing = true;
       _cardId = initial.id;
       _category = initial.category;
+      _bankCode = initial.bankCode;
       _labelController.text = initial.label;
       _frontPath = initial.frontImagePath;
       _backPath = initial.backImagePath;
       final config = ref.read(appConfigProvider).valueOrNull ?? AppConfig.fallback;
       final catFields = config.categoryById(initial.category)?.fields ?? [];
+      final storePins = ref.read(settingsProvider).storePins;
       for (final f in initial.fields) {
+        if (isPinField(f) && !storePins) {
+          _hiddenPinFields.add(f);
+          continue;
+        }
         final configField = catFields.where(
           (fc) => fc.name.toLowerCase() == f.key.toLowerCase(),
         ).firstOrNull;
+        final pin = isPinField(f);
         _fields.add((
-          key: TextEditingController(text: f.key),
+          // A PIN row keeps its managed shape: fixed key (renaming it would
+          // turn it into an ordinary, shareable field), 4–6 digit rule.
+          key: TextEditingController(text: pin ? kPinFieldKey : f.key),
           value: TextEditingController(text: f.value),
-          sensitive: f.isSensitive,
-          readOnlyKey: false,
-          type: f.type,
-          regex: configField?.regex,
+          sensitive: pin || f.isSensitive,
+          readOnlyKey: pin,
+          type: pin ? FieldType.masked : f.type,
+          regex: pin ? kPinRegex : configField?.regex,
         ));
       }
+      _ensurePinRow();
     } else {
       _populateDefaultFields(AppConfig.fallback);
     }
+  }
+
+  /// Adds an empty PIN row for payment cards while "Store card PINs" is on.
+  void _ensurePinRow() {
+    if (!ref.read(settingsProvider).storePins) return;
+    if (!kPinCategories.contains(_category)) return;
+    if (_fields.any((f) => f.key.text.trim().toUpperCase() == kPinFieldKey)) {
+      return;
+    }
+    _fields.add((
+      key: TextEditingController(text: kPinFieldKey),
+      value: TextEditingController(),
+      sensitive: true,
+      readOnlyKey: true,
+      type: FieldType.masked,
+      regex: kPinRegex,
+    ));
   }
 
   void _populateDefaultFields(AppConfig config) {
@@ -95,6 +134,7 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
         regex: fc.regex,
       ));
     }
+    _ensurePinRow();
     setState(() {});
   }
 
@@ -265,7 +305,8 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
             isSensitive: f.sensitive,
           ),
         )
-        .toList();
+        .toList()
+      ..addAll(_hiddenPinFields);
 
     final card = CardEntry(
       id: _isEditing ? _cardId! : _uuid.v4(),
@@ -273,6 +314,9 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
       label: _labelController.text.trim(),
       fields: fields,
       createdAt: _isEditing ? widget.initialCard!.createdAt : DateTime.now(),
+      // Editing must not unpin a favourite.
+      isFavorite: widget.initialCard?.isFavorite ?? false,
+      bankCode: kPinCategories.contains(_category) ? _bankCode : null,
       frontImagePath: _frontPath,
       backImagePath: _backPath,
     );
@@ -290,6 +334,74 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
     }
 
     if (mounted) Navigator.of(context).pop();
+  }
+
+  /// Detection runs on the first sensitive field with ≥6 digits (the card
+  /// number), live as the user types or after a scan fills it.
+  Bank? _suggestedBank(BankRegistry registry) {
+    if (_bankCode != null || _suggestionDismissed) return null;
+    for (final f in _fields) {
+      if (!f.sensitive) continue;
+      if (f.key.text.trim().toUpperCase() == kPinFieldKey) continue;
+      final hit = registry.detect(f.value.text);
+      if (hit != null) return hit;
+    }
+    return null;
+  }
+
+  Future<void> _pickBank(BankRegistry registry) async {
+    final code = await showBankPicker(context, registry, current: _bankCode);
+    if (code == null || !mounted) return;
+    setState(() {
+      _bankCode = code.isEmpty ? null : code;
+      _suggestionDismissed = true;
+    });
+  }
+
+  Widget _buildBankSection(BuildContext context) {
+    final registry = ref.watch(bankRegistryProvider).valueOrNull;
+    if (registry == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final chosen = registry.byCode(_bankCode);
+    final suggested = _suggestedBank(registry);
+
+    if (suggested != null) {
+      return Container(
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            BankLogo(bankCode: suggested.code, size: 28),
+            const SizedBox(width: 12),
+            Expanded(child: Text('Looks like ${suggested.name}')),
+            TextButton(
+              onPressed: () => _pickBank(registry),
+              child: const Text('Change'),
+            ),
+            FilledButton(
+              onPressed: () => setState(() => _bankCode = suggested.code),
+              child: const Text('Correct'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: chosen == null
+          ? const Icon(Icons.account_balance_outlined)
+          : SizedBox(
+              width: 40,
+              child: Center(child: BankLogo(bankCode: chosen.code, size: 32))),
+      title: Text(chosen?.name ?? 'Choose bank'),
+      subtitle: chosen == null ? const Text('Shows the bank logo on this card') : null,
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _pickBank(registry),
+    );
   }
 
   @override
@@ -387,6 +499,13 @@ class _AddCardScreenState extends ConsumerState<AddCardScreen> {
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Required' : null,
             ),
+            if (kPinCategories.contains(_category)) ...[
+              const SizedBox(height: 12),
+              ListenableBuilder(
+                listenable: Listenable.merge([for (final f in _fields) f.value]),
+                builder: (context, _) => _buildBankSection(context),
+              ),
+            ],
             const SizedBox(height: 24),
             Text('Fields', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),

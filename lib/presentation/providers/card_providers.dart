@@ -5,8 +5,11 @@ import '../../core/services/backup_service.dart';
 import '../../core/services/image_service.dart';
 import '../../data/local/db/app_database.dart';
 import '../../data/repositories/card_repository_impl.dart';
+import '../../domain/card_fields.dart';
 import '../../domain/entities/card_entry.dart';
 import '../../domain/repositories/card_repository.dart';
+import 'bank_detect_provider.dart';
+import 'settings_provider.dart';
 
 final cryptoServiceProvider = Provider<CryptoService>((ref) => CryptoService());
 final keystoreServiceProvider = Provider<KeystoreService>((ref) => KeystoreService());
@@ -30,7 +33,20 @@ class CardsNotifier extends AsyncNotifier<List<CardEntry>> {
   @override
   Future<List<CardEntry>> build() async {
     final repo = await ref.watch(cardRepositoryProvider.future);
-    return repo.getAll();
+    final cards = await repo.getAll();
+    await _enablePinsForLegacyCards(cards);
+    return cards;
+  }
+
+  /// Cards saved before 3.4 may already carry a hand-made "PIN" field. With
+  /// the setting defaulting off it would silently vanish, so turn the
+  /// setting on once for those users (they can still switch it off).
+  Future<void> _enablePinsForLegacyCards(List<CardEntry> cards) async {
+    final settings = ref.read(settingsProvider.notifier);
+    if (shouldAutoEnablePins(cards,
+        userHasChosen: await settings.storePinsChosen())) {
+      await settings.setStorePins(true);
+    }
   }
 
   Future<void> save(CardEntry card) async {
@@ -58,10 +74,30 @@ class CardsNotifier extends AsyncNotifier<List<CardEntry>> {
     ref.invalidateSelf();
   }
 
+  Future<void> setBankCode(String id, String? code) async {
+    final repo = await ref.read(cardRepositoryProvider.future);
+    await repo.setBankCode(id, code);
+    ref.invalidateSelf();
+  }
+
+  /// Deletes the stored PIN from every card that has one. Returns how many
+  /// cards were changed.
+  Future<int> removeAllPins() async {
+    final repo = await ref.read(cardRepositoryProvider.future);
+    final withPin = (await repo.getAll()).where((c) => c.hasPin).toList();
+    for (final c in withPin) {
+      await repo.update(withoutPin(c));
+    }
+    ref.invalidateSelf();
+    return withPin.length;
+  }
+
   /// Irreversible: removes all cards, scanned images, and the encryption key.
   Future<void> purgeAll() async {
     final repo = await ref.read(cardRepositoryProvider.future);
     await repo.purgeAll();
+    // A fresh vault should offer the one-time bank detection again.
+    await ref.read(bankDetectDoneProvider.notifier).reset();
     ref.invalidateSelf();
   }
 }

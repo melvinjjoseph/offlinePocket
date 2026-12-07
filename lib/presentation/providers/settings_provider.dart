@@ -26,22 +26,30 @@ class AppSettings {
   final int autoLockSeconds;
   final int clipboardClearSeconds;
 
+  /// "Store card PINs" — off by default. While off, PIN fields are hidden
+  /// everywhere (stored PINs are kept unless the user deletes them).
+  final bool storePins;
+
   const AppSettings({
     required this.autoLockSeconds,
     required this.clipboardClearSeconds,
+    this.storePins = false,
   });
 
-  AppSettings copyWith({int? autoLockSeconds, int? clipboardClearSeconds}) =>
+  AppSettings copyWith(
+          {int? autoLockSeconds, int? clipboardClearSeconds, bool? storePins}) =>
       AppSettings(
         autoLockSeconds: autoLockSeconds ?? this.autoLockSeconds,
         clipboardClearSeconds:
             clipboardClearSeconds ?? this.clipboardClearSeconds,
+        storePins: storePins ?? this.storePins,
       );
 }
 
 class SettingsNotifier extends Notifier<AppSettings> {
   static const _kAutoLock = 'setting_auto_lock_seconds';
   static const _kClipboard = 'setting_clipboard_clear_seconds';
+  static const _kStorePins = 'setting_store_pins';
 
   @override
   AppSettings build() {
@@ -62,6 +70,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
           prefs.getInt(_kAutoLock) ?? config.securityIdleTimeoutSeconds,
       clipboardClearSeconds:
           prefs.getInt(_kClipboard) ?? config.clipboardClearTimeoutSeconds,
+      storePins: prefs.getBool(_kStorePins) ?? false,
     );
   }
 
@@ -75,6 +84,16 @@ class SettingsNotifier extends Notifier<AppSettings> {
     state = state.copyWith(clipboardClearSeconds: seconds);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kClipboard, seconds);
+  }
+
+  /// True once the user (or the one-time legacy check) has set the switch.
+  Future<bool> storePinsChosen() async =>
+      (await SharedPreferences.getInstance()).containsKey(_kStorePins);
+
+  Future<void> setStorePins(bool value) async {
+    state = state.copyWith(storePins: value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kStorePins, value);
   }
 }
 

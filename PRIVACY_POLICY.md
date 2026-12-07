@@ -21,6 +21,8 @@ All data you enter into OfflinePocket is stored exclusively on your device in a 
 - **Card fields** are encrypted with AES-256-GCM before being written to the SQLite database. SQLCipher provides an additional layer of database-level encryption.
 - **Encryption keys** are stored in the Android Keystore and are hardware-backed. They cannot be extracted from the device.
 - **Scanned card images** are moved immediately to the app's private documents directory (never visible in the photo gallery) and encrypted with AES-256-GCM.
+- **Card PINs** (only if you turn on *Store Card PINs*) are stored as an encrypted field like any other. They are never included in shared text and never shown in the floating window.
+- **Bank logos and bank detection** use data bundled inside the app. Your card number is never sent anywhere to identify the bank.
 - **No plaintext** field values are ever written to disk.
 
 ## Data Sharing
@@ -28,6 +30,7 @@ All data you enter into OfflinePocket is stored exclusively on your device in a 
 OfflinePocket does not share data with any third party. The only way data leaves the app is if **you explicitly use the Share feature**:
 
 - **Share as text** — sends card field values in plain text to whichever app you choose (messaging, email, notes, etc.). A confirmation dialog is shown before sharing any card that contains sensitive fields. Once shared, the data is outside OfflinePocket's control.
+- **Send in parts** — the same as Share as text, but split into two messages: the card number alone, then (optionally) the other details. The same confirmation dialog is shown first. PINs are never included.
 - **Share card image** — shares the decrypted image via the Android system share sheet. Temporary files used for sharing are deleted immediately after the share sheet is dismissed.
 
 ## Clipboard

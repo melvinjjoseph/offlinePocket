@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../presentation/theme/app_theme.dart';
 
@@ -47,6 +48,7 @@ class _MiniVault extends StatefulWidget {
 
 class _MiniVaultState extends State<_MiniVault> {
   String _label = 'Card';
+  String? _bankLogo;
   List<_Field> _fields = const [];
 
   /// Keys currently revealed in plaintext, each with a timer that re-masks
@@ -89,6 +91,7 @@ class _MiniVaultState extends State<_MiniVault> {
           .toList();
       setState(() {
         _label = map['label'] as String? ?? 'Card';
+        _bankLogo = map['bankLogo'] as String?;
         _clipboardSeconds = map['clipboardSeconds'] as int? ?? 45;
         _fields = fields;
       });
@@ -190,7 +193,16 @@ class _MiniVaultState extends State<_MiniVault> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.credit_card, size: 18, color: neon.accent),
+                      if (_bankLogo != null)
+                        Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(
+                              color: Colors.white, shape: BoxShape.circle),
+                          child: SvgPicture.asset(_bankLogo!,
+                              width: 18, height: 18),
+                        )
+                      else
+                        Icon(Icons.credit_card, size: 18, color: neon.accent),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(_label,

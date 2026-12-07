@@ -97,6 +97,17 @@ class $CardEntriesTableTable extends CardEntriesTable
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _bankCodeMeta = const VerificationMeta(
+    'bankCode',
+  );
+  @override
+  late final GeneratedColumn<String> bankCode = GeneratedColumn<String>(
+    'bank_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -107,6 +118,7 @@ class $CardEntriesTableTable extends CardEntriesTable
     isFavorite,
     frontImagePath,
     backImagePath,
+    bankCode,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -179,6 +191,12 @@ class $CardEntriesTableTable extends CardEntriesTable
         ),
       );
     }
+    if (data.containsKey('bank_code')) {
+      context.handle(
+        _bankCodeMeta,
+        bankCode.isAcceptableOrUnknown(data['bank_code']!, _bankCodeMeta),
+      );
+    }
     return context;
   }
 
@@ -220,6 +238,10 @@ class $CardEntriesTableTable extends CardEntriesTable
         DriftSqlType.string,
         data['${effectivePrefix}back_image_path'],
       ),
+      bankCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bank_code'],
+      ),
     );
   }
 
@@ -238,6 +260,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
   final bool isFavorite;
   final String? frontImagePath;
   final String? backImagePath;
+  final String? bankCode;
   const CardRow({
     required this.id,
     required this.category,
@@ -247,6 +270,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     required this.isFavorite,
     this.frontImagePath,
     this.backImagePath,
+    this.bankCode,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -264,6 +288,9 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     }
     if (!nullToAbsent || backImagePath != null) {
       map['back_image_path'] = Variable<String>(backImagePath);
+    }
+    if (!nullToAbsent || bankCode != null) {
+      map['bank_code'] = Variable<String>(bankCode);
     }
     return map;
   }
@@ -284,6 +311,9 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       backImagePath: backImagePath == null && nullToAbsent
           ? const Value.absent()
           : Value(backImagePath),
+      bankCode: bankCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bankCode),
     );
   }
 
@@ -301,6 +331,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       isFavorite: serializer.fromJson<bool>(json['isFavorite']),
       frontImagePath: serializer.fromJson<String?>(json['frontImagePath']),
       backImagePath: serializer.fromJson<String?>(json['backImagePath']),
+      bankCode: serializer.fromJson<String?>(json['bankCode']),
     );
   }
   @override
@@ -315,6 +346,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       'isFavorite': serializer.toJson<bool>(isFavorite),
       'frontImagePath': serializer.toJson<String?>(frontImagePath),
       'backImagePath': serializer.toJson<String?>(backImagePath),
+      'bankCode': serializer.toJson<String?>(bankCode),
     };
   }
 
@@ -327,6 +359,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     bool? isFavorite,
     Value<String?> frontImagePath = const Value.absent(),
     Value<String?> backImagePath = const Value.absent(),
+    Value<String?> bankCode = const Value.absent(),
   }) => CardRow(
     id: id ?? this.id,
     category: category ?? this.category,
@@ -340,6 +373,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     backImagePath: backImagePath.present
         ? backImagePath.value
         : this.backImagePath,
+    bankCode: bankCode.present ? bankCode.value : this.bankCode,
   );
   CardRow copyWithCompanion(CardEntriesTableCompanion data) {
     return CardRow(
@@ -357,6 +391,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       backImagePath: data.backImagePath.present
           ? data.backImagePath.value
           : this.backImagePath,
+      bankCode: data.bankCode.present ? data.bankCode.value : this.bankCode,
     );
   }
 
@@ -370,7 +405,8 @@ class CardRow extends DataClass implements Insertable<CardRow> {
           ..write('updatedAt: $updatedAt, ')
           ..write('isFavorite: $isFavorite, ')
           ..write('frontImagePath: $frontImagePath, ')
-          ..write('backImagePath: $backImagePath')
+          ..write('backImagePath: $backImagePath, ')
+          ..write('bankCode: $bankCode')
           ..write(')'))
         .toString();
   }
@@ -385,6 +421,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     isFavorite,
     frontImagePath,
     backImagePath,
+    bankCode,
   );
   @override
   bool operator ==(Object other) =>
@@ -397,7 +434,8 @@ class CardRow extends DataClass implements Insertable<CardRow> {
           other.updatedAt == this.updatedAt &&
           other.isFavorite == this.isFavorite &&
           other.frontImagePath == this.frontImagePath &&
-          other.backImagePath == this.backImagePath);
+          other.backImagePath == this.backImagePath &&
+          other.bankCode == this.bankCode);
 }
 
 class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
@@ -409,6 +447,7 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
   final Value<bool> isFavorite;
   final Value<String?> frontImagePath;
   final Value<String?> backImagePath;
+  final Value<String?> bankCode;
   final Value<int> rowid;
   const CardEntriesTableCompanion({
     this.id = const Value.absent(),
@@ -419,6 +458,7 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
     this.isFavorite = const Value.absent(),
     this.frontImagePath = const Value.absent(),
     this.backImagePath = const Value.absent(),
+    this.bankCode = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CardEntriesTableCompanion.insert({
@@ -430,6 +470,7 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
     this.isFavorite = const Value.absent(),
     this.frontImagePath = const Value.absent(),
     this.backImagePath = const Value.absent(),
+    this.bankCode = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        category = Value(category),
@@ -444,6 +485,7 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
     Expression<bool>? isFavorite,
     Expression<String>? frontImagePath,
     Expression<String>? backImagePath,
+    Expression<String>? bankCode,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -455,6 +497,7 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
       if (isFavorite != null) 'is_favorite': isFavorite,
       if (frontImagePath != null) 'front_image_path': frontImagePath,
       if (backImagePath != null) 'back_image_path': backImagePath,
+      if (bankCode != null) 'bank_code': bankCode,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -468,6 +511,7 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
     Value<bool>? isFavorite,
     Value<String?>? frontImagePath,
     Value<String?>? backImagePath,
+    Value<String?>? bankCode,
     Value<int>? rowid,
   }) {
     return CardEntriesTableCompanion(
@@ -479,6 +523,7 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
       isFavorite: isFavorite ?? this.isFavorite,
       frontImagePath: frontImagePath ?? this.frontImagePath,
       backImagePath: backImagePath ?? this.backImagePath,
+      bankCode: bankCode ?? this.bankCode,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -510,6 +555,9 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
     if (backImagePath.present) {
       map['back_image_path'] = Variable<String>(backImagePath.value);
     }
+    if (bankCode.present) {
+      map['bank_code'] = Variable<String>(bankCode.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -527,6 +575,7 @@ class CardEntriesTableCompanion extends UpdateCompanion<CardRow> {
           ..write('isFavorite: $isFavorite, ')
           ..write('frontImagePath: $frontImagePath, ')
           ..write('backImagePath: $backImagePath, ')
+          ..write('bankCode: $bankCode, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1459,6 +1508,7 @@ typedef $$CardEntriesTableTableCreateCompanionBuilder =
       Value<bool> isFavorite,
       Value<String?> frontImagePath,
       Value<String?> backImagePath,
+      Value<String?> bankCode,
       Value<int> rowid,
     });
 typedef $$CardEntriesTableTableUpdateCompanionBuilder =
@@ -1471,6 +1521,7 @@ typedef $$CardEntriesTableTableUpdateCompanionBuilder =
       Value<bool> isFavorite,
       Value<String?> frontImagePath,
       Value<String?> backImagePath,
+      Value<String?> bankCode,
       Value<int> rowid,
     });
 
@@ -1520,6 +1571,11 @@ class $$CardEntriesTableTableFilterComposer
 
   ColumnFilters<String> get backImagePath => $composableBuilder(
     column: $table.backImagePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bankCode => $composableBuilder(
+    column: $table.bankCode,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1572,6 +1628,11 @@ class $$CardEntriesTableTableOrderingComposer
     column: $table.backImagePath,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get bankCode => $composableBuilder(
+    column: $table.bankCode,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CardEntriesTableTableAnnotationComposer
@@ -1612,6 +1673,9 @@ class $$CardEntriesTableTableAnnotationComposer
     column: $table.backImagePath,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get bankCode =>
+      $composableBuilder(column: $table.bankCode, builder: (column) => column);
 }
 
 class $$CardEntriesTableTableTableManager
@@ -1655,6 +1719,7 @@ class $$CardEntriesTableTableTableManager
                 Value<bool> isFavorite = const Value.absent(),
                 Value<String?> frontImagePath = const Value.absent(),
                 Value<String?> backImagePath = const Value.absent(),
+                Value<String?> bankCode = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CardEntriesTableCompanion(
                 id: id,
@@ -1665,6 +1730,7 @@ class $$CardEntriesTableTableTableManager
                 isFavorite: isFavorite,
                 frontImagePath: frontImagePath,
                 backImagePath: backImagePath,
+                bankCode: bankCode,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1677,6 +1743,7 @@ class $$CardEntriesTableTableTableManager
                 Value<bool> isFavorite = const Value.absent(),
                 Value<String?> frontImagePath = const Value.absent(),
                 Value<String?> backImagePath = const Value.absent(),
+                Value<String?> bankCode = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CardEntriesTableCompanion.insert(
                 id: id,
@@ -1687,6 +1754,7 @@ class $$CardEntriesTableTableTableManager
                 isFavorite: isFavorite,
                 frontImagePath: frontImagePath,
                 backImagePath: backImagePath,
+                bankCode: bankCode,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
