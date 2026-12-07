@@ -5,7 +5,8 @@ Usage:
 
 Sources (see assets/banks/SOURCE.md):
   - logos + names: github.com/praveenpuglia/indian-banks (no licence stated)
-  - BIN prefixes:  github.com/iannuttall/binlist-data (CC-BY-4.0)
+  - BIN prefixes:  github.com/Techbuddie-Solutions/binlist-data bins.csv (CC-BY-4.0;
+                   merge of iannuttall/binlist-data and venelinkochev/bin-list-data)
   - Amex mark:     github.com/simple-icons/simple-icons (CC0)
 """
 import csv
@@ -18,6 +19,7 @@ import sys
 # banks map to their current successor and more specific names come first.
 ISSUER_RULES = [
     ('AMERICAN EXPRESS', 'amex'),
+    ('AEBC INDIA', 'amex'),                 # American Express Banking Corp.
     ('SBI CARD', 'sbin'),
     ('STATE BANK OF INDIA', 'sbin'),
     ('HDFC', 'hdfc'),
@@ -57,9 +59,10 @@ ISSUER_RULES = [
     ('INDIAN BANK', 'idib'),
     ('BANK OF MAHARASHTRA', 'mahb'),
     ('STANDARD CHARTERED', 'scbl'),
-    ('CITIBANK', 'citi'),
-    ('CITICORP', 'citi'),
-    ('CITI PREPAID', 'citi'),
+    # Citi India's consumer cards moved to Axis Bank in 2023.
+    ('CITIBANK', 'utib'),
+    ('CITICORP', 'utib'),
+    ('CITI PREPAID', 'utib'),
     ('HONGKONG AND SHANGHAI', 'hsbc'),
     ('HSBC', 'hsbc'),
     ('DBS', 'dbss'),
@@ -73,6 +76,22 @@ ISSUER_RULES = [
     ('DEUTSCHE', 'deut'),
     ('BNP PARIBAS', 'bnpa'),
     ('BARCLAYS', 'barc'),
+    ('UCO BANK', 'ucba'),
+    ('TAMILNAD MERCANTILE', 'tmbl'),
+    ('BANDHAN', 'bdbl'),
+    ('AU SMALL FINANCE', 'aubl'),
+    ('PUNJAB & SIND', 'psib'),
+    ('PUNJAB AND SIND', 'psib'),
+    ('EQUITAS', 'esfb'),
+    ('UJJIVAN', 'ujvn'),
+    ('UTKARSH', 'utks'),
+    ('SURYODAY', 'sury'),
+    ('ESAF', 'esmf'),
+    ('JANA SMALL', 'jsfb'),
+    ('AIRTEL PAYMENTS', 'airp'),
+    ('PAYTM PAYMENTS', 'pytm'),
+    ('FINO PAYMENTS', 'fino'),
+    ('INDIA POST PAYMENTS', 'ipos'),
 ]
 
 AMEX_BLUE = '#006FCF'

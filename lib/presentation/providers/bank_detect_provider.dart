@@ -4,9 +4,15 @@ import '../../core/banks/bank_registry.dart';
 import '../../domain/card_fields.dart';
 import '../../domain/entities/card_entry.dart';
 
+/// Bump whenever assets/banks/bins.json is regenerated with materially
+/// better coverage, so users who already ran detection are offered it again.
+/// 1 = 2020 prefix data (v3.4.0), 2 = 2025 data incl. RuPay.
+const int kBankDataVersion = 2;
+
 /// Whether the user has completed the one-time "Detect banks for my existing
-/// cards" pass. Once true the action is never offered again (Purge All Data
-/// resets it). Non-sensitive, so it lives in SharedPreferences.
+/// cards" pass on the current bank data. Once true the action is hidden
+/// until the data improves (Purge All Data also resets it). Stored as the
+/// data version the pass ran on; non-sensitive, so SharedPreferences.
 class BankDetectDoneNotifier extends Notifier<bool> {
   static const _key = 'bank_detect_done';
 
@@ -19,13 +25,16 @@ class BankDetectDoneNotifier extends Notifier<bool> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    state = prefs.getBool(_key) ?? false;
+    final stored = prefs.get(_key);
+    // v3.4.0 wrote a bool: that pass ran on data version 1.
+    final version = stored is int ? stored : (stored == true ? 1 : 0);
+    state = version >= kBankDataVersion;
   }
 
   Future<void> markDone() async {
     state = true;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_key, true);
+    await prefs.setInt(_key, kBankDataVersion);
   }
 
   Future<void> reset() async {

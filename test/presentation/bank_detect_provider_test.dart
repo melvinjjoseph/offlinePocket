@@ -16,6 +16,7 @@ CardEntry card(String id, String category, String number, {String? bank}) => Car
     );
 
 void main() {
+  dataVersionTests();
   TestWidgetsFlutterBinding.ensureInitialized();
   final registry = BankRegistry(
       const [Bank(code: 'hdfc', name: 'HDFC Bank'), Bank(code: 'amex', name: 'American Express')],
@@ -51,5 +52,22 @@ void main() {
     c3.listen(bankDetectDoneProvider, (_, _) {});
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(c3.read(bankDetectDoneProvider), isFalse);
+  });
+}
+
+void dataVersionTests() {
+  test('a pass completed on older bank data is offered again', () async {
+    // v3.4.0 builds stored a plain bool.
+    SharedPreferences.setMockInitialValues({'bank_detect_done': true});
+    final c = ProviderContainer();
+    c.listen(bankDetectDoneProvider, (_, _) {});
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(c.read(bankDetectDoneProvider), isFalse);
+
+    await c.read(bankDetectDoneProvider.notifier).markDone();
+    final c2 = ProviderContainer();
+    c2.listen(bankDetectDoneProvider, (_, _) {});
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(c2.read(bankDetectDoneProvider), isTrue);
   });
 }

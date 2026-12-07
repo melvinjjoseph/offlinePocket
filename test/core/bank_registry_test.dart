@@ -48,6 +48,22 @@ void main() {
       }
     });
 
+    test('covers post-2020 cards: HDFC, SBI and IDFC First have broad coverage', () {
+      int count(String code) => real.prefixes.values.where((c) => c == code).length;
+      expect(count('hdfc'), greaterThan(400));
+      expect(count('sbin'), greaterThan(400));
+      expect(count('idfb'), greaterThan(30));
+    });
+
+    test('includes RuPay ranges (prefixes starting 6 or 8)', () {
+      // RuPay cards start with 60, 65, 81, 82 or 508.
+      expect(real.prefixes.keys.where((k) => k.startsWith('6') || k.startsWith('8')).length, greaterThan(1000));
+    });
+
+    test('Citibank India cards map to Axis Bank (consumer business moved in 2023)', () {
+      expect(real.prefixes.values.where((c) => c == 'citi'), isEmpty);
+    });
+
     test('South Indian Bank is not swallowed by the Indian Bank rule', () {
       expect(real.prefixes.values.where((c) => c == 'sibl'), isNotEmpty);
     });
