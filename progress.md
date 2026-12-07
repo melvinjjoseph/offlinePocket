@@ -18,7 +18,7 @@ Three user requests. Design: `docs/superpowers/specs/2026-12-06-pin-bank-logos-s
 
 ### Bank logos
 - 87 banks from `praveenpuglia/indian-banks` (SVG symbol + wordmark) plus Amex (Simple Icons). `flutter_svg` added; a test renders all 176 files.
-- Offline detection: `assets/banks/bins.json`, ~2,260 Indian 6-digit prefixes from `iannuttall/binlist-data` (CC-BY-4.0, 2020 data) with issuer names mapped to bank codes, including merged banks → successor (Vijaya/Dena → BoB, Syndicate → Canara, etc.), plus `34`/`37` → Amex. Newer ranges won't match; the picker is the fallback.
+- Offline detection: `assets/banks/bins.json`, ~6,800 Indian 6-digit prefixes (incl. ~3,100 RuPay) from `Techbuddie-Solutions/binlist-data` (CC-BY-4.0, Feb 2025 data) with issuer names mapped to bank codes, including merged banks → successor (Vijaya/Dena → BoB, Syndicate → Canara, Citi India → Axis, etc.), plus `34`/`37` → Amex. The first build used 2020-only data (`iannuttall/binlist-data`, no RuPay) and matched none of a tester's 2024+ HDFC/SBI/IDFC cards — hence the swap. The one-time detect flag now stores the data version (`kBankDataVersion`) so a data upgrade re-offers the pass.
 - Schema v7: `card_entries.bank_code` (nullable). Backups add an optional `bank_code` key; backup file version unchanged (still 1). A real v3.3 backup fixture is under `test/fixtures/`.
 - Add/edit: live "Looks like {bank} — Correct / Change" banner; otherwise a "Choose bank" row with a searchable picker.
 - Logos on a white plate (they're drawn for light backgrounds) on list tiles, favourites, hero card (wordmark) and the mini-vault header.

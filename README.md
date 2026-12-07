@@ -76,7 +76,7 @@ Flutter 3.44 · Riverpod · Drift/SQLite · SQLCipher · PointyCastle · ML Kit 
 ## Third-party data
 
 - Bank logos: [praveenpuglia/indian-banks](https://github.com/praveenpuglia/indian-banks). Logos are trademarks of their respective banks, used only to help users identify their own cards; OfflinePocket is not affiliated with any bank.
-- Card-number prefixes: [iannuttall/binlist-data](https://github.com/iannuttall/binlist-data), licensed CC-BY-4.0.
+- Card-number prefixes: [Techbuddie-Solutions/binlist-data](https://github.com/Techbuddie-Solutions/binlist-data) (a merge of [iannuttall/binlist-data](https://github.com/iannuttall/binlist-data) and [venelinkochev/bin-list-data](https://github.com/venelinkochev/bin-list-data)), licensed CC-BY-4.0.
 - American Express mark: [Simple Icons](https://github.com/simple-icons/simple-icons), CC0.
 
 Details in `assets/banks/SOURCE.md`; regenerate with `tool/build_bank_assets.py`.

@@ -101,9 +101,14 @@ def main(src, bins_csv, amex_svg, out):
     names = json.load(open(os.path.join(src, 'data', 'banks.json'), encoding='utf-8'))
     logos = os.path.join(src, 'assets', 'logos')
 
-    if os.path.isdir(out):
-        shutil.rmtree(out)
-    os.makedirs(out)
+    # Clear generated files only; hand-written docs (SOURCE.md) survive.
+    os.makedirs(out, exist_ok=True)
+    for entry in os.listdir(out):
+        path = os.path.join(out, entry)
+        if os.path.isdir(path):
+            shutil.rmtree(path)
+        elif entry.endswith('.json'):
+            os.remove(path)
 
     banks = {}
     for code in sorted(os.listdir(logos)):
