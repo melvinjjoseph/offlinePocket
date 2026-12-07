@@ -131,12 +131,15 @@ receiver to copy"*.
 
 Flow:
 1. Same sensitive-data warning dialog as Share as text.
-2. Choice: **Card number only** / **Card number, then details**.
-3. Share #1: the bare number, digits only, no label, no spaces.
-4. If "then details": on return to the app, dialog "Send the rest?" →
+2. Share #1: the bare number, digits only, no label, no spaces.
+3. On return to the app, dialog "Send the rest?" (**Done** skips it) →
    Share #2: `<label>` + remaining non-PIN fields as `Key: value` lines
    (CVV included, as Share as text does today).
-5. Each completed share logs its own `sharedAsText` activity event.
+4. Each completed share logs its own `sharedAsText` activity event.
+
+(Revised after device testing: an earlier "Card number only / then details"
+choice dialog was removed as redundant — skipping the second message covers
+"number only".)
 
 The "primary number" is the same pick the mini-vault uses (first sensitive
 field with ≥12 digits). Applies to any category; for IDs it sends the ID

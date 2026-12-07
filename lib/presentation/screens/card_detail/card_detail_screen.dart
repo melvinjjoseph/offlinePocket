@@ -430,35 +430,17 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
     return result.status;
   }
 
-  /// "Send in parts": the bare number as its own message, then (optionally)
-  /// the remaining details as a second message, so the receiver can
-  /// long-press-copy the number cleanly.
+  /// "Send in parts": the bare number as its own message, then the remaining
+  /// details as a second message (the user can tap "Done" to skip it), so
+  /// the receiver can long-press-copy the number cleanly.
   Future<void> _sendInParts(BuildContext context, CardEntry card) async {
     final number = buildNumberOnlyText(card);
     if (number == null) return;
     if (!await _confirmSensitiveShare(context, card)) return;
     if (!context.mounted) return;
 
-    final withDetails = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Send in parts'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Card number only'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Card number, then details'),
-          ),
-        ],
-      ),
-    );
-    if (withDetails == null) return;
-
     final status = await _shareText(card, number);
-    if (!withDetails || status == ShareResultStatus.dismissed) return;
+    if (status == ShareResultStatus.dismissed) return;
     if (!context.mounted) return;
 
     final sendRest = await showDialog<bool>(
